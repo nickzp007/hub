@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Nikhil's Productivity Hub</title>
-<meta name="claude:search" content="A personal productivity hub with a bottom tab bar. The Tasks tab is a minimal Today and Tomorrow to-do list. The Habits tab is a habit tracker with streaks, scores and a history heatmap. The Time tab is a simple time tracker with one-tap timers, records, statistics and goals. Dark mode, export and backup. Installable on the iPhone Home Screen.">
+<meta name="claude:search" content="A personal productivity hub with a bottom tab bar. The Tasks tab is a minimal Today and Tomorrow to-do list. The Focus tab is a Pomodoro timer shaped like a tomato, with analog and digital views. The Habits tab is a habit tracker with streaks, scores and a history heatmap. The Time tab is a simple time tracker with one-tap timers, records, statistics and goals. Dark mode, export and backup. Installable on the iPhone Home Screen.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nikhil Hub">
@@ -161,6 +161,38 @@ svg{display:block}
 .mvb{width:40px;height:40px;color:var(--sub);flex:none;display:flex;align-items:center;justify-content:center}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom));z-index:30;background:#323232;color:#fff;border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:18px;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .toast button{color:#FFB74D;font-weight:600}
+button:active{opacity:.75}
+.segs{display:flex;margin-top:6px}
+.segs .seg{display:block;flex:1;margin:0}
+.segs .seg+.seg span{margin-left:-1px}
+.segs .seg span{display:block;text-align:center;margin:0;padding:10px 4px}
+.segs .seg:first-child span{border-radius:8px 0 0 8px}
+.segs .seg:last-child span{border-radius:0 8px 8px 0}
+.ti{position:relative;display:block;height:24px}
+.bdg{position:absolute;top:-5px;left:50%;margin-left:6px;min-width:17px;height:17px;border-radius:9px;background:#E53935;color:#fff;font-size:10px;font-weight:700;line-height:17px;text-align:center;padding:0 4px}
+.emo{display:flex;flex-wrap:wrap;gap:2px;max-height:132px;overflow-y:auto;padding:4px;margin:10px 0 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.emo button{width:40px;height:40px;font-size:22px;border-radius:8px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 12px 8px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:8px 13px;border-radius:18px;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.14);font-size:14px;white-space:nowrap}
+.emb{width:36px;height:36px;font-size:20px;flex:none}
+.trow{padding:8px 0}
+.tctl{display:flex;align-items:center;gap:6px}
+.tctl button:not(.tg){width:36px;height:36px;color:var(--sub);font-size:14px;border-radius:8px}
+.tctl button:disabled{opacity:.25}
+.fcw{padding:10px 16px 0;text-align:center}
+.fcs svg{display:block;width:100%;max-width:330px;height:auto;margin:0 auto}
+.fct{font-size:42px;font-weight:300;font-variant-numeric:tabular-nums;margin-top:-4px}
+.fcl{color:var(--sub);font-size:14px;margin-top:2px}
+.dots{display:flex;justify-content:center;gap:9px;margin:12px 0 4px}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--ring)}
+.dots i.on{background:#E53935}
+.fcc{display:flex;align-items:center;justify-content:center;gap:30px;margin:10px 0 16px}
+.rb{width:54px;height:54px;border-radius:50%;background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;color:var(--tx)}
+.gob{width:78px;height:78px;border-radius:50%;background:#E53935;color:#fff;box-shadow:0 4px 14px rgba(229,57,53,.45);display:flex;align-items:center;justify-content:center}
+.gob.brk{background:#43A047;box-shadow:0 4px 14px rgba(67,160,71,.45)}
+.fcard{margin:0 0 12px!important;text-align:left}
+.fcstat{margin-top:10px;font-size:13px;color:var(--sub)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -273,10 +305,12 @@ function buckets(h,unit,ws,N){
 const KEY='nikhil-hub-v1';
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-let S={habits:[],settings:{theme:'auto',weekStart:0,reverse:false,sort:'manual',hideCompleted:false,showArchived:false},time:{activities:[],records:[],running:[],multi:false},tasks:{items:[],day:''}};
+function defFocus(){return {cfg:{focus:25,short:5,long:15,rounds:4,auto:false,tick:true,bell:true,wake:true,mode:'analog',log:true,actId:null},run:{phase:'focus',round:1,running:false,end:0,left:0,taskId:''},stats:{day:'',n:0,min:0}}}
+function mergeFocus(o){const d=defFocus();return {cfg:Object.assign(d.cfg,(o&&o.cfg)||{}),run:Object.assign(d.run,(o&&o.run)||{}),stats:Object.assign(d.stats,(o&&o.stats)||{})}}
+let S={habits:[],settings:{theme:'auto',weekStart:0,reverse:false,sort:'manual',hideCompleted:false,showArchived:false,tabOrder:['tasks','habits','time','focus'],tabHidden:[]},time:{activities:[],records:[],running:[],multi:false},tasks:{items:[],day:''},focus:defFocus()};
 let T='tasks';
 let V={screen:'list',id:null,offset:0,reorder:false,form:null,unit:'week',day:today()};
-try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&Array.isArray(o.habits)){S.habits=o.habits;Object.assign(S.settings,o.settings||{});if(o.time)Object.assign(S.time,o.time);if(o.tasks&&Array.isArray(o.tasks.items))S.tasks=Object.assign({items:[],day:''},o.tasks);}}}catch(e){}
+try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&Array.isArray(o.habits)){S.habits=o.habits;Object.assign(S.settings,o.settings||{});if(o.time)Object.assign(S.time,o.time);if(o.tasks&&Array.isArray(o.tasks.items))S.tasks=Object.assign({items:[],day:''},o.tasks);if(o.focus)S.focus=mergeFocus(o.focus);}}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const $=s=>document.querySelector(s);
 const APP=$('#app'),M=$('#modal');
@@ -451,10 +485,13 @@ function segs(k,opts){return opts.map(o=>`<label class="seg"><input type="radio"
 function renderSettings(){
   const st=S.settings;
   APP.innerHTML=`<div class="tb"><div class="tbr"><h1 class="ttl"><span>Settings</span><small>Nikhil's Productivity Hub</small></h1></div></div>
-  <div class="form"><label>Theme</label><div style="margin-top:6px">${segs('theme',[['auto','Auto'],['light','Light'],['dark','Dark']])}</div>
-  <label>First day of week</label><div style="margin-top:6px">${segs('weekStart',[[0,'Sunday'],[1,'Monday'],[6,'Saturday']])}</div>
+  <div class="form"><label>Theme</label><div class="segs">${segs('theme',[['auto','Auto'],['light','Light'],['dark','Dark']])}</div>
+  <label>First day of week</label><div class="segs">${segs('weekStart',[[0,'Sunday'],[1,'Monday'],[6,'Saturday']])}</div>
+  <label class="hsec">BOTTOM BAR</label>
+  <p style="margin:6px 0 2px;font-size:13px;color:var(--sub)">Reorder the tabs or hide the ones you don't use. Settings always stays last.</p>
+  ${tabList().map((id,i,l)=>`<div class="sw trow"><span>${{tasks:'Tasks',habits:'Habits',time:'Time',focus:'Focus'}[id]}</span><span class="tctl"><button data-a="tabup" data-id="${id}" ${i===0?'disabled':''} aria-label="Move up">▲</button><button data-a="tabdown" data-id="${id}" ${i===l.length-1?'disabled':''} aria-label="Move down">▼</button><button class="tg ${(st.tabHidden||[]).includes(id)?'':'on'}" data-a="tabtog" data-id="${id}" aria-label="Show tab"></button></span></div>`).join('')}
   <label class="hsec">HABITS</label>
-  <label>Sort habits by</label><div style="margin-top:6px">${segs('sort',[['manual','Manual'],['name','Name'],['color','Color'],['score','Score']])}</div>
+  <label>Sort habits by</label><div class="segs">${segs('sort',[['manual','Manual'],['name','Name'],['color','Color'],['score','Score']])}</div>
   <div class="sw" style="margin-top:12px"><span>Show newest day on the right</span><button class="tg ${st.reverse?'on':''}" data-a="tog" data-k="reverse"></button></div>
   <div class="sw"><span>Show archived habits</span><button class="tg ${st.showArchived?'on':''}" data-a="tog" data-k="showArchived"></button></div>
   <div class="sw"><span>Hide completed today</span><button class="tg ${st.hideCompleted?'on':''}" data-a="tog" data-k="hideCompleted"></button></div>
@@ -475,7 +512,7 @@ function openEntry(h,d){
   let body;
   if(h.type==='yn'){
     const st=e.skip?'skip':(e.v?'yes':'no');
-    body=`<div style="margin-bottom:8px">${[['yes','Yes'],['skip','Skip'],['no','No']].map(o=>`<label class="seg"><input type="radio" name="st" value="${o[0]}" ${st===o[0]?'checked':''}><span>${o[1]}</span></label>`).join('')}</div>`;
+    body=`<div class="segs" style="margin-bottom:8px">${[['yes','Yes'],['skip','Skip'],['no','No']].map(o=>`<label class="seg"><input type="radio" name="st" value="${o[0]}" ${st===o[0]?'checked':''}><span>${o[1]}</span></label>`).join('')}</div>`;
   } else {
     body=`<label style="font-size:12px;color:var(--sub)">${esc(h.unit||'Value')} (${h.tt===1?'at most':'at least'} ${short(h.target)})</label><input id="e-val" type="number" inputmode="decimal" step="any" value="${e.v!=null&&!e.skip?e.v:''}" placeholder="0">
     <div class="sw"><span>Skip this day</span><button class="tg ${e.skip?'on':''}" id="e-skip" data-a="tgskip"></button></div>`;
@@ -536,6 +573,7 @@ function doImport(){
     if(o.settings)Object.assign(S.settings,o.settings);
     if(o.time&&Array.isArray(o.time.activities))S.time=Object.assign({activities:[],records:[],running:[],multi:false},o.time);
     if(o.tasks&&Array.isArray(o.tasks.items))S.tasks=Object.assign({items:[],day:''},o.tasks);
+    if(o.focus)S.focus=mergeFocus(o.focus);
     save();applyTheme();closeSheet();T='habits';V={screen:'list',id:null,offset:0,reorder:false,form:null,unit:'week',day:today()};render();
   }catch(e){$('#x-err').textContent='That does not look like a valid backup.';}
 }
@@ -587,22 +625,17 @@ const A={
   export(){exportSheet('json')},exportKind(el){exportSheet(el.dataset.k)},
   copyExp(){copyText()},dlExp(){download(EXP.name,EXP.text,EXP.type)},
   import(){importSheet()},doImport(){doImport()},
-  wipe(){confirmSheet('Delete all data?','All tasks, habits, activities and records on this device will be removed. This cannot be undone.','Delete all',()=>{S.habits=[];S.time={activities:[],records:[],running:[],multi:S.time.multi};S.tasks={items:[],day:today()};save();V.screen='list';T='tasks';render()})},
+  wipe(){confirmSheet('Delete all data?','All tasks, habits, activities, records and timer data on this device will be removed. This cannot be undone.','Delete all',()=>{S.habits=[];S.time={activities:[],records:[],running:[],multi:S.time.multi};S.tasks={items:[],day:today()};S.focus=defFocus();save();V.screen='list';T=visibleTabs()[0];render()})},
   about(){sheet(`<h2>Nikhil's Productivity Hub</h2><p>A simple habit tracker. Check off habits each day and watch your habit score grow: every repetition makes a habit stronger and every miss makes it weaker.</p><p>Tip: tap a day to check it, long-press a day to skip it or add a note.</p><div class="btns"><button class="btn p" data-a="closeSheet">OK</button></div>`)}
 };
 // ---------- tabs ----------
 const TIC={
+  f:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="7"/><path d="M12 7c-.5-2-2.2-2.8-4-2.2M12 7c.5-2 2.2-2.8 4-2.2M12 14l2.6-1.6M12 14V10.5"/></svg>',
   k:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L6.8 5M3.5 12l1.2 1.2L6.8 11M3.5 18l1.2 1.2L6.8 17"/></svg>',
   h:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>',
   t:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2.5h6"/></svg>',
   s:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>'
 };
-function renderTabs(){
-  const hide=(T==='habits'&&V.screen==='form');
-  const tabs=[['tasks','Tasks',TIC.k],['habits','Habits',TIC.h],['time','Time',TIC.t],['settings','Settings',TIC.s]];
-  $('#tabs').innerHTML=hide?'':`<div class="tin">${tabs.map(t=>`<button class="tab ${T===t[0]?'on':''}" data-a="tab" data-t="${t[0]}">${t[2]}<span>${t[1]}</span></button>`).join('')}</div>`;
-}
-
 // ---------- time tracker ----------
 const TS={view:'act',unit:'week',off:0,more:100};
 const actById=id=>S.time.activities.find(a=>a.id===id);
@@ -759,7 +792,7 @@ function actSheet(id){
   const a=id?actById(id):{name:'',icon:'',color:PALETTE[Math.floor(Math.random()*PALETTE.length)],gd:0,gw:0};
   TAC=a.color;
   const pal=PALETTE.map(c=>`<button type="button" data-a="apick" data-c="${c}" class="${c===a.color?'on':''}" style="background:${c}"></button>`).join('');
-  sheet(`<h2>${id?'Edit activity':'New activity'}</h2><label class="fl" style="margin-top:0">Name</label><input id="a-name" value="${esc(a.name)}" placeholder="e.g. Work" autocomplete="off"><div class="two"><div><label class="fl">Emoji (optional)</label><input id="a-icon" value="${esc(a.icon||'')}" maxlength="4" placeholder="💼"></div><div></div></div><label class="fl">Color</label><div class="pal" id="apal">${pal}</div><div class="two"><div><label class="fl">Daily goal (hours)</label><input id="a-gd" type="number" inputmode="decimal" step="any" min="0" value="${a.gd||''}" placeholder="none"></div><div><label class="fl">Weekly goal (hours)</label><input id="a-gw" type="number" inputmode="decimal" step="any" min="0" value="${a.gw||''}" placeholder="none"></div></div><div class="btns">${id?`<button class="btn" style="color:#E53935;margin-right:auto" data-a="delact" data-aid="${id}">Delete</button>`:''}<button class="btn" data-a="closeSheet">Cancel</button><button class="btn p" data-a="saveact" data-aid="${id||''}">Save</button></div>`);
+  sheet(`<h2>${id?'Edit activity':'New activity'}</h2>${id?'':`<div class="chips" style="padding:0 0 6px">${ACT_PRESETS.map((p,i)=>`<button class="chip" data-a="actpreset" data-i="${i}">${p[0]} ${p[1]}</button>`).join('')}</div>`}<label class="fl" style="margin-top:0">Name</label><input id="a-name" value="${esc(a.name)}" placeholder="e.g. Work" autocomplete="off"><div class="two"><div><label class="fl">Emoji (optional)</label><input id="a-icon" value="${esc(a.icon||'')}" maxlength="6" placeholder="💼"></div><div></div></div>${emoGrid('a-icon','set')}<label class="fl">Color</label><div class="pal" id="apal">${pal}</div><div class="two"><div><label class="fl">Daily goal (hours)</label><input id="a-gd" type="number" inputmode="decimal" step="any" min="0" value="${a.gd||''}" placeholder="none"></div><div><label class="fl">Weekly goal (hours)</label><input id="a-gw" type="number" inputmode="decimal" step="any" min="0" value="${a.gw||''}" placeholder="none"></div></div><div class="btns">${id?`<button class="btn" style="color:#E53935;margin-right:auto" data-a="delact" data-aid="${id}">Delete</button>`:''}<button class="btn" data-a="closeSheet">Cancel</button><button class="btn p" data-a="saveact" data-aid="${id||''}">Save</button></div>`);
 }
 function saveAct(id){
   const name=$('#a-name').value.trim();
@@ -866,13 +899,14 @@ function renderTasks(){
   const c=tkCounts();
   const lab=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
   APP.innerHTML=`<div class="tb"><div class="tbr"><h1 class="ttl"><span>Tasks</span><small>${esc(lab)}</small></h1></div><div class="hd tabsrow"><button class="tt ${TK.view==='today'?'on':''}" data-a="tkview" data-v="today">Today<em id="c-today">${c.today}</em></button><button class="tt ${TK.view==='tomorrow'?'on':''}" data-a="tkview" data-v="tomorrow">Tomorrow<em id="c-tom">${c.tom}</em></button></div></div>
-  <div class="tkadd"><input id="tk-in" placeholder="${TK.view==='today'?'Add a task for today':'Plan something for tomorrow'}" enterkeyhint="done" autocomplete="off" maxlength="200"><button class="tkgo" data-a="tkadd" aria-label="Add task">${TKI.up}</button></div><div id="tkbody">${tkBody()}</div>`;
+  <div class="tkadd"><input id="tk-in" placeholder="${TK.view==='today'?'Add a task for today':'Plan something for tomorrow'}" enterkeyhint="done" autocomplete="off" maxlength="200"><button class="emb" data-a="tkemo" aria-label="Emoji">😊</button><button class="tkgo" data-a="tkadd" aria-label="Add task">${TKI.up}</button></div><div id="tk-emo" style="display:none;margin:0 12px 8px" class="emo">${EMO.map(e=>`<button type="button" data-a="emo" data-t="tk-in" data-mode="add" data-e="${e}">${e}</button>`).join('')}</div><div class="chips">${TASK_PRESETS.map(p=>`<button class="chip" data-a="tkchip" data-v="${p[0]} ${p[1]}">${p[0]} ${p[1]}</button>`).join('')}</div><div id="tkbody">${tkBody()}</div>`;
 }
 function tkRefresh(){
   const c=tkCounts(),a=$('#c-today'),b=$('#c-tom'),body=$('#tkbody');
   if(!body){render();return;}
   if(a)a.textContent=c.today;if(b)b.textContent=c.tom;
   body.innerHTML=tkBody();
+  renderTabs();
 }
 let TOASTT=null,LASTDEL=null;
 function toast(msg,undo){
@@ -900,7 +934,7 @@ Object.assign(A,{
   tkmove(el){tkMove(el.dataset.id)},
   tkedit(el){
     const x=tkGet(el.dataset.id);if(!x)return;
-    sheet(`<h2>Edit task</h2><input id="tk-e" value="${esc(x.text)}" maxlength="200" autocomplete="off"><button class="mi" style="margin-top:8px" data-a="tkmove2" data-id="${x.id}">Move to ${x.list==='today'?'Tomorrow':'Today'}</button><div class="btns"><button class="btn" style="color:#E53935;margin-right:auto" data-a="tkdel" data-id="${x.id}">Delete</button><button class="btn" data-a="closeSheet">Cancel</button><button class="btn p" data-a="tksave" data-id="${x.id}">Save</button></div>`);
+    sheet(`<h2>Edit task</h2><input id="tk-e" value="${esc(x.text)}" maxlength="200" autocomplete="off">${emoGrid('tk-e','add')}<button class="mi" style="margin-top:8px" data-a="tkmove2" data-id="${x.id}">Move to ${x.list==='today'?'Tomorrow':'Today'}</button><div class="btns"><button class="btn" style="color:#E53935;margin-right:auto" data-a="tkdel" data-id="${x.id}">Delete</button><button class="btn" data-a="closeSheet">Cancel</button><button class="btn p" data-a="tksave" data-id="${x.id}">Save</button></div>`);
   },
   tksave(el){const x=tkGet(el.dataset.id);const v=$('#tk-e').value.trim();if(x&&v){x.text=v;save();}closeSheet();tkRefresh()},
   tkmove2(el){closeSheet();tkMove(el.dataset.id)},
@@ -936,6 +970,275 @@ document.addEventListener('touchend',()=>{
 });
 setInterval(()=>{if(rollover()&&T==='tasks')render()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&rollover()&&T==='tasks')render()});
+// ---------- emoji + presets ----------
+const EMO=['💼','💻','📚','📝','🎓','📞','📧','🗂️','🧾','💳','💰','📈','🏃','🚴','🏋️','🧘','🥗','🍎','🍳','🍽️','☕','💧','💊','🩺','😴','🏠','🧹','🧺','🛒','🛠️','🌱','🚗','🚌','✈️','🎵','🎮','📖','🎨','🎬','📱','👪','❤️','🎁','🐶','🙏','⭐','🔥','🎯','🍅','⏰'];
+const TASK_PRESETS=[['💼','Work'],['🛒','Groceries'],['📞','Make a call'],['📧','Reply to emails'],['🏃','Exercise'],['📚','Study'],['💳','Pay bills'],['🧹','Clean up'],['🍳','Cook'],['💊','Take medicine'],['💧','Drink water'],['🧾','Plan the day']];
+const ACT_PRESETS=[['💼','Work','#1976D2'],['📚','Study','#7B1FA2'],['🏃','Exercise','#388E3C'],['😴','Sleep','#303F9F'],['🍽️','Meals','#F57C00'],['🚌','Commute','#455A64'],['🧘','Meditate','#00796B'],['🎮','Leisure','#C2185B'],['📱','Phone','#757575'],['🧹','Chores','#AFB42B'],['👪','Family','#E64A19'],['📖','Reading','#0097A7']];
+function emoGrid(target,mode,id){
+  return `<div class="emo" ${id?`id="${id}"`:''}>${EMO.map(e=>`<button type="button" data-a="emo" data-t="${target}" data-mode="${mode}" data-e="${e}">${e}</button>`).join('')}</div>`;
+}
+
+// ---------- bottom bar order ----------
+const TAB_IDS=['tasks','habits','time','focus'];
+function tabList(){
+  const saved=(S.settings.tabOrder||[]).filter(id=>TAB_IDS.includes(id));
+  TAB_IDS.forEach(id=>{if(!saved.includes(id))saved.push(id)});
+  return saved;
+}
+function visibleTabs(){
+  const hid=S.settings.tabHidden||[];
+  const v=tabList().filter(id=>!hid.includes(id));
+  return v.length?v:['tasks'];
+}
+function renderTabs(){
+  const hide=(T==='habits'&&V.screen==='form');
+  const meta={tasks:['Tasks',TIC.k],habits:['Habits',TIC.h],time:['Time',TIC.t],focus:['Focus',TIC.f],settings:['Settings',TIC.s]};
+  const ids=visibleTabs().concat(['settings']);
+  const open=S.tasks?tkCounts().today:0;
+  $('#tabs').innerHTML=hide?'':`<div class="tin">${ids.map(id=>`<button class="tab ${T===id?'on':''}" data-a="tab" data-t="${id}"><i class="ti">${meta[id][1]}${id==='tasks'&&open>0?`<b class="bdg">${open>99?'99+':open}</b>`:''}</i><span>${meta[id][0]}</span></button>`).join('')}</div>`;
+}
+
+// ---------- focus (pomodoro) ----------
+const FCI={
+  play:'<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><path d="M8 5.5v13a1 1 0 001.5.86l10.5-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/></svg>',
+  pause:'<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><rect x="6" y="5" width="4.4" height="14" rx="1.2"/><rect x="13.6" y="5" width="4.4" height="14" rx="1.2"/></svg>',
+  reset:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7M4 4v4h4"/></svg>',
+  skip:'<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M6 6.5v11a.8.8 0 001.25.66l7.4-5.5a.8.8 0 000-1.32l-7.4-5.5A.8.8 0 006 6.5zM17 6h2v12h-2z"/></svg>',
+  dial:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  digits:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M8 10v4M8 10.5h0M12 10v4M16 10v4"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>'
+};
+const FC=()=>S.focus;
+const PH={focus:'Focus',short:'Short break',long:'Long break'};
+const fcDur=p=>Math.max(1,FC().cfg[p])*60000;
+function fcLeft(){const r=FC().run;return r.running?Math.max(0,r.end-Date.now()):r.left}
+
+let AC=null,WL=null,LASTSEC=-1;
+function unlockAudio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}catch(e){}}
+function tickSound(tock){
+  if(!AC||!FC().cfg.tick)return;
+  try{
+    const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();
+    o.type='square';o.frequency.value=tock?760:1000;
+    f.type='bandpass';f.frequency.value=tock?1300:1800;f.Q.value=1.6;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.22,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+0.045);
+    o.connect(f);f.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.06);
+  }catch(e){}
+}
+function bellSound(){
+  if(!AC||!FC().cfg.bell)return;
+  try{
+    [0,0.7,1.4].forEach(d=>{
+      [880,1320].forEach((fq,i)=>{
+        const t=AC.currentTime+d,o=AC.createOscillator(),g=AC.createGain();
+        o.type='sine';o.frequency.value=fq;
+        g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(i?0.12:0.25,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+1.2);
+        o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+1.3);
+      });
+    });
+  }catch(e){}
+}
+async function wake(on){
+  try{
+    if(on&&FC().cfg.wake&&navigator.wakeLock){if(!WL)WL=await navigator.wakeLock.request('screen');}
+    else if(WL){await WL.release();WL=null;}
+  }catch(e){WL=null}
+}
+function fcActivity(){
+  const F=FC();let a=actById(F.cfg.actId);
+  if(!a)a=S.time.activities.find(x=>x.name==='Focus');
+  if(!a){a={id:uid(),name:'Focus',icon:'🍅',color:'#E53935',gd:0,gw:0};S.time.activities.push(a);}
+  F.cfg.actId=a.id;return a.id;
+}
+function fcStart(){
+  unlockAudio();
+  const r=FC().run;if(r.running)return;
+  if(!r.left||r.left<=0)r.left=fcDur(r.phase);
+  r.end=Date.now()+r.left;r.running=true;LASTSEC=-1;
+  wake(true);save();fcUpdate();
+}
+function fcPause(){
+  const r=FC().run;if(!r.running)return;
+  r.left=Math.max(0,r.end-Date.now());r.running=false;wake(false);save();fcUpdate();
+}
+function fcReset(){const r=FC().run;r.running=false;r.left=fcDur(r.phase);wake(false);save();render()}
+function fcNext(live){
+  const F=FC(),r=F.run;
+  if(r.phase==='focus'){r.phase=r.round>=F.cfg.rounds?'long':'short';}
+  else{if(r.phase==='long')r.round=1;else r.round++;r.phase='focus';}
+  r.left=fcDur(r.phase);r.running=false;
+  if(F.cfg.auto&&live)fcStart();
+}
+function fcComplete(){
+  const F=FC(),r=F.run,now=Date.now(),endTs=Math.min(now,r.end),phase=r.phase,live=now-r.end<4000;
+  r.running=false;wake(false);
+  const info={phase,stale:!live,task:r.taskId,mins:F.cfg.focus,logged:false};
+  if(phase==='focus'){
+    const dur=fcDur('focus'),td=today();
+    if(F.stats.day!==td)F.stats={day:td,n:0,min:0};
+    F.stats.n++;F.stats.min+=F.cfg.focus;
+    if(F.cfg.log){
+      const t=r.taskId?tkGet(r.taskId):null;
+      S.time.records.push({id:uid(),aid:fcActivity(),start:endTs-dur,end:endTs,note:t?t.text:'Pomodoro'});
+      info.logged=true;
+    }
+  }
+  fcNext(live);
+  save();
+  if(live){bellSound();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+  if(T==='focus')render();else if(T==='time'||T==='tasks')render();
+  if(phase==='focus'||!F.cfg.auto)fcDoneSheet(info);
+}
+function fcDoneSheet(info){
+  const t=info.task?tkGet(info.task):null;
+  if(info.phase==='focus'){
+    sheet(`<h2>🍅 Focus session done</h2><p>${info.mins} minutes${info.logged?' logged to your Time tab':''}.${info.stale?' It finished while the app was closed.':''} Next up: ${PH[FC().run.phase].toLowerCase()}.</p>${t?`<button class="mi" data-a="fcmarkdone" data-id="${t.id}">Mark “${esc(t.text)}” as done</button>`:''}<div class="btns"><button class="btn" data-a="closeSheet">OK</button><button class="btn p" data-a="fcstartclose">Start ${FC().run.phase==='focus'?'focus':'break'}</button></div>`);
+  } else {
+    sheet(`<h2>Break over</h2><p>Ready for the next focus round?</p><div class="btns"><button class="btn" data-a="closeSheet">Later</button><button class="btn p" data-a="fcstartclose">Start focus</button></div>`);
+  }
+}
+function fcSkip(){
+  const F=FC(),r=F.run;
+  if(r.phase==='focus'){
+    const elapsed=fcDur('focus')-fcLeft();
+    if(elapsed>=60000&&F.cfg.log){
+      const now=Date.now(),t=r.taskId?tkGet(r.taskId):null;
+      S.time.records.push({id:uid(),aid:fcActivity(),start:now-elapsed,end:now,note:(t?t.text:'Pomodoro')+' (stopped early)'});
+    }
+  }
+  r.running=false;wake(false);fcNext(false);save();render();
+}
+
+// drawing
+function polar(cx,cy,r,deg){const a=deg*Math.PI/180;return [cx+r*Math.sin(a),cy-r*Math.cos(a)]}
+function wedge(cx,cy,r,deg){
+  if(deg<=0)return '';
+  if(deg>=359.9)return `M${cx} ${cy-r} A${r} ${r} 0 1 1 ${cx} ${cy+r} A${r} ${r} 0 1 1 ${cx} ${cy-r} Z`;
+  const p=polar(cx,cy,r,deg);
+  return `M${cx} ${cy} L${cx} ${cy-r} A${r} ${r} 0 ${deg>180?1:0} 1 ${p[0].toFixed(2)} ${p[1].toFixed(2)} Z`;
+}
+function tomatoSVG(){
+  const cx=150,cy=178,R=92,brk=FC().run.phase!=='focus';
+  let ticks='',nums='';
+  for(let i=0;i<60;i++){
+    const a=polar(cx,cy,R,i*6),b=polar(cx,cy,R-(i%5===0?9:5),i*6);
+    ticks+=`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#5D4037" stroke-width="${i%5===0?2:1}" stroke-linecap="round"/>`;
+  }
+  for(let k=0;k<12;k++){const p=polar(cx,cy,R-22,k*30);nums+=`<text x="${p[0].toFixed(1)}" y="${(p[1]+4).toFixed(1)}" font-size="11" font-weight="600" fill="#5D4037" text-anchor="middle">${k*5}</text>`;}
+  return `<svg viewBox="0 0 300 300" role="img" aria-label="Tomato timer"><defs><radialGradient id="tg" cx="38%" cy="32%" r="80%"><stop offset="0" stop-color="#FF6F61"/><stop offset=".55" stop-color="#E53935"/><stop offset="1" stop-color="#B71C1C"/></radialGradient></defs>
+  <ellipse cx="150" cy="288" rx="92" ry="7" fill="#000" opacity=".12"/>
+  <path d="M150 58 C 70 46, 14 96, 18 176 C 22 250, 84 292, 150 292 C 216 292, 278 250, 282 176 C 286 96, 230 46, 150 58 Z" fill="url(#tg)"/>
+  <ellipse cx="82" cy="108" rx="34" ry="16" fill="#fff" opacity=".16" transform="rotate(-32 82 108)"/>
+  <circle cx="${cx}" cy="${cy}" r="${R+6}" fill="#FFF8E1" stroke="#8D2B26" stroke-width="3"/>
+  <path id="fc-w" d="" fill="${brk?'#43A047':'#E53935'}" opacity=".92"/>
+  ${ticks}${nums}
+  <g id="fc-h"><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy-R+3}" stroke="#3E2723" stroke-width="3" stroke-linecap="round"/></g>
+  <circle cx="${cx}" cy="${cy}" r="6" fill="#3E2723"/><circle cx="${cx}" cy="${cy}" r="2.2" fill="#FFF8E1"/>
+  <path d="M150 74 C 140 52 112 48 94 60 C 112 64 124 72 134 86 C 120 82 106 86 98 98 C 118 94 138 96 150 104 C 162 96 182 94 202 98 C 194 86 180 82 166 86 C 176 72 188 64 206 60 C 188 48 160 52 150 74 Z" fill="#43A047" stroke="#2E7D32" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M146 62 C 146 44 148 34 156 26" fill="none" stroke="#558B2F" stroke-width="9" stroke-linecap="round"/></svg>`;
+}
+function digitalSVG(){
+  const brk=FC().run.phase!=='focus',col=brk?'#43A047':'#E53935';
+  return `<svg viewBox="0 0 300 300" role="img" aria-label="Timer"><circle cx="150" cy="150" r="118" fill="none" stroke="var(--ring)" stroke-width="14"/><circle id="fc-r" cx="150" cy="150" r="118" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round" transform="rotate(-90 150 150)" stroke-dasharray="0 1000"/><text id="fc-t" x="150" y="162" font-size="64" font-weight="300" text-anchor="middle" fill="var(--tx)" style="font-variant-numeric:tabular-nums">00:00</text><text id="fc-l" x="150" y="196" font-size="15" text-anchor="middle" fill="var(--sub)"></text></svg>`;
+}
+function renderFocus(){
+  const F=FC(),c=F.cfg,r=F.run;
+  if(!r.running&&(!r.left||r.left>fcDur(r.phase)))r.left=fcDur(r.phase);
+  const tabs=['focus','short','long'].map(p=>`<button class="tt ${r.phase===p?'on':''}" data-a="fcphase" data-p="${p}">${PH[p]}<em>${c[p]}</em></button>`).join('');
+  const brk=r.phase!=='focus';
+  const done=r.phase==='focus'?r.round-1:r.round;
+  const dots=Array.from({length:c.rounds},(_,i)=>`<i class="${i<done?'on':''}"></i>`).join('');
+  const opts=S.tasks.items.filter(x=>x.list==='today'&&!x.done).map(x=>`<option value="${x.id}" ${x.id===r.taskId?'selected':''}>${esc(x.text)}</option>`).join('');
+  const analog=c.mode==='analog';
+  const td=today(),st=F.stats.day===td?F.stats:{n:0,min:0};
+  APP.innerHTML=`<div class="tb"><div class="tbr"><h1 class="ttl"><span>Focus</span><small>Nikhil's Productivity Hub</small></h1><button class="ib" data-a="fcmode" aria-label="Switch between analog and digital">${analog?FCI.digits:FCI.dial}</button><button class="ib" data-a="fccfg" aria-label="Timer settings">${FCI.gear}</button></div><div class="hd tabsrow">${tabs}</div></div>
+  <div class="fcw"><div class="fcs">${analog?tomatoSVG():digitalSVG()}</div>${analog?`<div class="fct" id="fc-t">00:00</div><div class="fcl" id="fc-l"></div>`:''}
+  <div class="dots">${dots}</div>
+  <div class="fcc"><button class="rb" data-a="fcreset" aria-label="Reset">${FCI.reset}</button><button class="gob ${brk?'brk':''}" id="fc-go" data-a="fctoggle" aria-label="Start or pause"></button><button class="rb" data-a="fcskip" aria-label="Skip">${FCI.skip}</button></div>
+  <div class="card fcard"><label class="fl" style="margin-top:0">Working on</label><select id="fc-task" data-a="fctask"><option value="">Nothing specific</option>${opts}</select><div class="fcstat">Today: ${st.n} session${st.n===1?'':'s'} · ${st.min} min</div></div></div>`;
+  const go=$('#fc-go');if(go)go.dataset.st='';
+  fcUpdate();
+}
+function fcUpdate(){
+  if(T!=='focus')return;
+  const F=FC(),r=F.run,c=F.cfg,left=fcLeft(),dur=fcDur(r.phase);
+  const secs=Math.ceil(left/1000);
+  const t=$('#fc-t');if(t)t.textContent=pad(Math.floor(secs/60))+':'+pad(secs%60);
+  const l=$('#fc-l');if(l)l.textContent=PH[r.phase]+' · round '+r.round+' of '+c.rounds;
+  if(c.mode==='analog'){
+    const deg=Math.min(360,left/3600000*360);
+    const w=$('#fc-w');if(w)w.setAttribute('d',wedge(150,178,92,deg));
+    const h=$('#fc-h');if(h)h.setAttribute('transform','rotate('+deg.toFixed(2)+' 150 178)');
+  } else {
+    const ring=$('#fc-r');if(ring){const C=2*Math.PI*118;ring.setAttribute('stroke-dasharray',(C*Math.min(1,left/dur)).toFixed(1)+' '+C.toFixed(1));}
+  }
+  const go=$('#fc-go'),st=r.running?'p':'s';
+  if(go&&go.dataset.st!==st){go.dataset.st=st;go.innerHTML=r.running?FCI.pause:FCI.play;}
+}
+function fcLoop(){
+  const r=FC().run;
+  if(r.running){
+    const left=r.end-Date.now();
+    if(left<=0){fcComplete();return;}
+    const sec=Math.ceil(left/1000);
+    if(sec!==LASTSEC){LASTSEC=sec;if(r.phase==='focus'&&!document.hidden)tickSound(sec%2===0);}
+  }
+  fcUpdate();
+}
+function fcCfgSheet(){
+  const c=FC().cfg;
+  const num=(id,l,v,mx)=>`<div><label class="fl" style="margin-top:0">${l}</label><input id="${id}" type="number" inputmode="numeric" min="1" max="${mx}" value="${v}"></div>`;
+  const tg=(k,l)=>`<div class="sw"><span>${l}</span><button class="tg ${c[k]?'on':''}" data-a="tgdom" data-k="${k}"></button></div>`;
+  sheet(`<h2>Timer settings</h2><div class="two">${num('c-focus','Focus (min)',c.focus,180)}${num('c-short','Short break (min)',c.short,60)}</div><div class="two" style="margin-top:12px">${num('c-long','Long break (min)',c.long,120)}${num('c-rounds','Rounds before long break',c.rounds,12)}</div><div style="margin-top:8px">${tg('auto','Start the next phase automatically')}${tg('tick','Ticking sound')}${tg('bell','Bell at the end')}${tg('wake','Keep the screen awake while running')}${tg('log','Log focus sessions to the Time tab')}</div><p style="margin:10px 0 0;font-size:12px">Sounds are muted if your iPhone is on silent. A timer cannot ring when the app is closed.</p><div class="btns"><button class="btn" data-a="closeSheet">Cancel</button><button class="btn p" data-a="fcsavecfg">Save</button></div>`);
+}
+function fcBoot(){
+  const F=FC();
+  if(F.stats.day&&F.stats.day!==today())F.stats={day:today(),n:0,min:0};
+  const r=F.run;if(!r.running&&(!r.left||r.left>fcDur(r.phase)))r.left=fcDur(r.phase);
+  if(r.running)wake(true);
+  setInterval(fcLoop,200);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(FC().run.running)wake(true);fcLoop();}});
+  fcLoop();
+}
+
+Object.assign(A,{
+  emo(el){const t=$('#'+el.dataset.t);if(!t)return;if(el.dataset.mode==='set')t.value=el.dataset.e;else{t.value+=el.dataset.e;t.focus();}},
+  tkemo(){const p=$('#tk-emo');if(p)p.style.display=p.style.display==='none'?'flex':'none'},
+  tkchip(el){const i=$('#tk-in');if(!i)return;i.value=el.dataset.v+' ';i.focus();},
+  actpreset(el){
+    const p=ACT_PRESETS[+el.dataset.i];if(!p)return;
+    $('#a-name').value=p[1];$('#a-icon').value=p[0];TAC=p[2];
+    document.querySelectorAll('#apal button').forEach(b=>b.classList.toggle('on',b.dataset.c===TAC));
+  },
+  tabup(el){const l=tabList(),i=l.indexOf(el.dataset.id);if(i>0){const t=l[i];l[i]=l[i-1];l[i-1]=t;S.settings.tabOrder=l;save();render();}},
+  tabdown(el){const l=tabList(),i=l.indexOf(el.dataset.id);if(i>=0&&i<l.length-1){const t=l[i];l[i]=l[i+1];l[i+1]=t;S.settings.tabOrder=l;save();render();}},
+  tabtog(el){
+    const id=el.dataset.id,h=(S.settings.tabHidden||[]).slice(),i=h.indexOf(id);
+    if(i>=0)h.splice(i,1);else{if(visibleTabs().length<=1)return;h.push(id);}
+    S.settings.tabHidden=h;save();render();
+  },
+  fcmode(){FC().cfg.mode=FC().cfg.mode==='analog'?'digital':'analog';save();render()},
+  fctoggle(){FC().run.running?fcPause():fcStart()},
+  fcreset(){fcReset()},
+  fcskip(){fcSkip()},
+  fcphase(el){
+    const p=el.dataset.p,r=FC().run;if(p===r.phase)return;
+    const go=()=>{r.phase=p;r.running=false;r.left=fcDur(p);wake(false);save();render()};
+    if(r.running)confirmSheet('Switch timer?','The running timer will be reset.','Switch',go);else go();
+  },
+  fctask(el){FC().run.taskId=el.value;save()},
+  fccfg(){fcCfgSheet()},
+  tgdom(el){el.classList.toggle('on')},
+  fcsavecfg(){
+    const c=FC().cfg,n=(id,d,mx)=>Math.min(mx,Math.max(1,parseInt($(id).value)||d));
+    c.focus=n('#c-focus',25,180);c.short=n('#c-short',5,60);c.long=n('#c-long',15,120);c.rounds=n('#c-rounds',4,12);
+    M.querySelectorAll('.tg[data-k]').forEach(b=>{c[b.dataset.k]=b.classList.contains('on')});
+    const r=FC().run;if(!r.running)r.left=fcDur(r.phase);
+    save();closeSheet();render();
+  },
+  fcmarkdone(el){const x=tkGet(el.dataset.id);if(x){x.done=true;x.doneAt=Date.now();save();}closeSheet();if(T==='tasks')tkRefresh();else render()},
+  fcstartclose(){closeSheet();if(T!=='focus'){T='focus';}render();fcStart()}
+});
 
 document.addEventListener('click',ev=>{
   const el=ev.target.closest('[data-a]');if(!el)return;
@@ -971,7 +1274,8 @@ function render(){
   draw();if(y)scrollTo(0,y);
 }
 function draw(){
-  if(T==='tasks')renderTasks();
+  if(T==='focus')renderFocus();
+  else if(T==='tasks')renderTasks();
   else if(T==='time')renderTime();
   else if(T==='settings')renderSettings();
   else if(V.screen==='detail')renderDetail();
@@ -981,7 +1285,7 @@ function draw(){
 }
 addEventListener('resize',()=>{if(V.screen==='list')render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&V.day!==today()){V.day=today();render()}});
-rollover();applyTheme();render();
+T=visibleTabs()[0];rollover();fcBoot();applyTheme();render();
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 </script>
 </body>
