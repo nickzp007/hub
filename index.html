@@ -181,7 +181,22 @@ button:active{opacity:.75}
 .tctl button:not(.tg){width:36px;height:36px;color:var(--sub);font-size:14px;border-radius:8px}
 .tctl button:disabled{opacity:.25}
 .fcw{padding:10px 16px 0;text-align:center}
-.fcs svg{display:block;width:100%;max-width:330px;height:auto;margin:0 auto}
+.fcs{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+.fcs.dg{cursor:grabbing}
+.fcs svg{display:block;width:100%;max-width:300px;height:auto;margin:0 auto;pointer-events:none}
+.fcs.shake svg{animation:fcshake .45s ease-in-out 5;transform-origin:50% 92%}
+@keyframes fcshake{0%,100%{transform:rotate(0)}20%{transform:rotate(-3deg)}40%{transform:rotate(3deg)}60%{transform:rotate(-2deg)}80%{transform:rotate(2deg)}}
+.fcset{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0 0}
+.fcset .sm{width:42px;height:42px;font-size:24px;line-height:1}
+.fcin{display:flex;align-items:baseline;gap:6px}
+.fcin input{width:74px;text-align:center;font-size:24px;font-weight:300;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.fcin input::-webkit-outer-spin-button,.fcin input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.fcin span{color:var(--sub);font-size:14px}
+.fcchips{display:flex;justify-content:center;gap:8px;margin:8px 0 0}
+.fcchips .chip{padding:6px 14px;font-size:13px}
+.fcchips .chip.on{background:#E53935;color:#fff}
+.fcchips.brk .chip.on{background:#43A047}
+.fcset.lock,.fcchips.lock{opacity:.35;pointer-events:none}
 .fct{font-size:42px;font-weight:300;font-variant-numeric:tabular-nums;margin-top:-4px}
 .fcl{color:var(--sub);font-size:14px;margin-top:2px}
 .dots{display:flex;justify-content:center;gap:9px;margin:12px 0 4px}
@@ -1015,15 +1030,25 @@ function fcLeft(){const r=FC().run;return r.running?Math.max(0,r.end-Date.now())
 
 let AC=null,WL=null,LASTSEC=-1;
 function unlockAudio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}catch(e){}}
+let NB=null;
+function noiseBuf(){
+  if(!NB){NB=AC.createBuffer(1,Math.floor(AC.sampleRate*0.06),AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);}
+  return NB;
+}
+function clickSound(freq,vol,thump){
+  const t=AC.currentTime,src=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
+  src.buffer=noiseBuf();f.type='bandpass';f.frequency.value=freq;f.Q.value=1.2;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.05);
+  src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t);
+  if(thump){const o=AC.createOscillator(),h=AC.createGain();o.type='sine';o.frequency.setValueAtTime(thump,t);o.frequency.exponentialRampToValueAtTime(thump*0.5,t+0.04);h.gain.setValueAtTime(vol*0.5,t);h.gain.exponentialRampToValueAtTime(0.001,t+0.05);o.connect(h);h.connect(AC.destination);o.start(t);o.stop(t+0.06);}
+}
 function tickSound(tock){
   if(!AC||!FC().cfg.tick)return;
-  try{
-    const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();
-    o.type='square';o.frequency.value=tock?760:1000;
-    f.type='bandpass';f.frequency.value=tock?1300:1800;f.Q.value=1.6;
-    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.22,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+0.045);
-    o.connect(f);f.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.06);
-  }catch(e){}
+  try{clickSound(tock?1500:2300,tock?0.6:0.75,tock?190:240);}catch(e){}
+}
+function dialClick(){
+  if(!AC||!FC().cfg.tick)return;
+  try{clickSound(3200,0.55,320);}catch(e){}
 }
 function bellSound(){
   if(!AC||!FC().cfg.bell)return;
@@ -1087,6 +1112,7 @@ function fcComplete(){
   save();
   if(live){bellSound();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
   if(T==='focus')render();else if(T==='time'||T==='tasks')render();
+  if(live&&T==='focus'){const bx=$('.fcs');if(bx){bx.classList.add('shake');setTimeout(()=>bx.classList.remove('shake'),2400);}}
   if(phase==='focus'||!F.cfg.auto)fcDoneSheet(info);
 }
 function fcDoneSheet(info){
@@ -1117,25 +1143,65 @@ function wedge(cx,cy,r,deg){
   const p=polar(cx,cy,r,deg);
   return `M${cx} ${cy} L${cx} ${cy-r} A${r} ${r} 0 ${deg>180?1:0} 1 ${p[0].toFixed(2)} ${p[1].toFixed(2)} Z`;
 }
+const TOP_D='M30 190C30 110 90 66 170 66C250 66 310 110 310 190Z',BOT_D='M30 190C30 270 90 332 170 332C250 332 310 270 310 190Z';
 function tomatoSVG(){
-  const cx=150,cy=178,R=92,brk=FC().run.phase!=='focus';
-  let ticks='',nums='';
-  for(let i=0;i<60;i++){
-    const a=polar(cx,cy,R,i*6),b=polar(cx,cy,R-(i%5===0?9:5),i*6);
-    ticks+=`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#5D4037" stroke-width="${i%5===0?2:1}" stroke-linecap="round"/>`;
+  const brk=FC().run.phase!=='focus';
+  const c=brk?['#DCEFB8','#9CCC65','#5E9B34','#2F5E1D']:['#FF8A75','#EF4F43','#D32F2F','#8E1A1A'];
+  let rb='';
+  for(let k=0;k<8;k++){
+    const a=(k*45+22.5)*Math.PI/180,sn=Math.sin(a),co=Math.cos(a);if(co<.08)continue;
+    rb+=`<path d="M${(170+138*sn).toFixed(1)} 210Q${(170+146*sn).toFixed(1)} 300 ${(170+6*sn).toFixed(1)} 330" fill="none" stroke="rgba(60,0,0,${(.22*co).toFixed(2)})" stroke-width="${(1.8*co+.3).toFixed(2)}"/>`;
   }
-  for(let k=0;k<12;k++){const p=polar(cx,cy,R-22,k*30);nums+=`<text x="${p[0].toFixed(1)}" y="${(p[1]+4).toFixed(1)}" font-size="11" font-weight="600" fill="#5D4037" text-anchor="middle">${k*5}</text>`;}
-  return `<svg viewBox="0 0 300 300" role="img" aria-label="Tomato timer"><defs><radialGradient id="tg" cx="38%" cy="32%" r="80%"><stop offset="0" stop-color="#FF6F61"/><stop offset=".55" stop-color="#E53935"/><stop offset="1" stop-color="#B71C1C"/></radialGradient></defs>
-  <ellipse cx="150" cy="288" rx="92" ry="7" fill="#000" opacity=".12"/>
-  <path d="M150 58 C 70 46, 14 96, 18 176 C 22 250, 84 292, 150 292 C 216 292, 278 250, 282 176 C 286 96, 230 46, 150 58 Z" fill="url(#tg)"/>
-  <ellipse cx="82" cy="108" rx="34" ry="16" fill="#fff" opacity=".16" transform="rotate(-32 82 108)"/>
-  <circle cx="${cx}" cy="${cy}" r="${R+6}" fill="#FFF8E1" stroke="#8D2B26" stroke-width="3"/>
-  <path id="fc-w" d="" fill="${brk?'#43A047':'#E53935'}" opacity=".92"/>
-  ${ticks}${nums}
-  <g id="fc-h"><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy-R+3}" stroke="#3E2723" stroke-width="3" stroke-linecap="round"/></g>
-  <circle cx="${cx}" cy="${cy}" r="6" fill="#3E2723"/><circle cx="${cx}" cy="${cy}" r="2.2" fill="#FFF8E1"/>
-  <path d="M150 74 C 140 52 112 48 94 60 C 112 64 124 72 134 86 C 120 82 106 86 98 98 C 118 94 138 96 150 104 C 162 96 182 94 202 98 C 194 86 180 82 166 86 C 176 72 188 64 206 60 C 188 48 160 52 150 74 Z" fill="#43A047" stroke="#2E7D32" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M146 62 C 146 44 148 34 156 26" fill="none" stroke="#558B2F" stroke-width="9" stroke-linecap="round"/></svg>`;
+  return `<svg viewBox="0 0 340 352" role="img" aria-label="Tomato timer"><defs>
+  <radialGradient id="tg" gradientUnits="userSpaceOnUse" cx="170" cy="190" r="200" fx="112" fy="104"><stop offset="0" stop-color="${c[0]}"/><stop offset=".3" stop-color="${c[1]}"/><stop offset=".65" stop-color="${c[2]}"/><stop offset="1" stop-color="${c[3]}"/></radialGradient>
+  <linearGradient id="cs" gradientUnits="userSpaceOnUse" x1="30" y1="0" x2="310" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".62"/><stop offset=".16" stop-color="#000" stop-opacity=".18"/><stop offset=".38" stop-color="#fff" stop-opacity=".26"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset=".84" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></linearGradient>
+  <linearGradient id="rs" gradientUnits="userSpaceOnUse" x1="0" y1="210" x2="0" y2="242"><stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+  <clipPath id="tc"><path d="${TOP_D}"/><path d="${BOT_D}"/></clipPath></defs>
+  <ellipse cx="170" cy="340" rx="112" ry="8" fill="#000" opacity=".16"/>
+  <path d="${BOT_D}" fill="url(#tg)"/>
+  <g clip-path="url(#tc)">${rb}<rect x="30" y="210" width="280" height="32" fill="url(#rs)"/></g>
+  <ellipse cx="82" cy="256" rx="22" ry="9" fill="#fff" opacity=".1" transform="rotate(-38 82 256)"/>
+  <path d="M170 214L160 230Q170 234 180 230Z" fill="#FFF4DA" stroke="#5D4037" stroke-width="1.6" stroke-linejoin="round"/>
+  <g id="fc-top">
+    <path d="${TOP_D}" fill="url(#tg)"/>
+    <g id="fc-ribs" clip-path="url(#tc)"></g>
+    <g clip-path="url(#tc)">
+      <rect x="30" y="172" width="280" height="38" fill="#FFF4DA"/>
+      <g id="fc-ticks"></g>
+      <rect x="30" y="172" width="280" height="38" fill="url(#cs)"/>
+      <rect x="30" y="171.4" width="280" height="1.4" fill="rgba(60,20,10,.5)"/>
+      <rect x="30" y="209.2" width="280" height="1.8" fill="rgba(40,10,5,.6)"/>
+    </g>
+    <g id="fc-cal"></g>
+  </g>
+  <ellipse cx="96" cy="114" rx="46" ry="19" fill="#fff" opacity=".2" transform="rotate(-30 96 114)"/>
+  <path d="M163.5 161L176.5 161L170 174Z" fill="#FFF4DA" stroke="#5D4037" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+}
+let TMLAST=-999;
+function tmDraw(L){
+  const R=Math.PI/180,rot=-L*6;
+  let rib='',tk='',cal='';
+  for(let k=0;k<8;k++){
+    const a=(k*45+rot)*R,sn=Math.sin(a),co=Math.cos(a);if(co<.08)continue;
+    rib+=`<path d="M${(170+6*sn).toFixed(1)} 74Q${(170+142*sn).toFixed(1)} 84 ${(170+139*sn).toFixed(1)} 176" fill="none" stroke="rgba(70,0,0,${(.3*co).toFixed(2)})" stroke-width="${(1.8*co+.3).toFixed(2)}"/>`;
+  }
+  for(let v=0;v<60;v++){
+    let d=(v-L)%60;if(d>30)d-=60;if(d<-30)d+=60;
+    const a=d*6*R,co=Math.cos(a);if(co<.12)continue;
+    const x=(170+138*Math.sin(a)).toFixed(1),mj=v%5===0;
+    tk+=`<line x1="${x}" x2="${x}" y1="174" y2="${mj?190:182}" stroke="#5D4037" stroke-width="${((mj?2.2:1.3)*co).toFixed(2)}" stroke-linecap="round"/>`;
+    if(mj){const lab=v===0?(L>30?60:0):v;tk+=`<text transform="translate(${x} 205) scale(${co.toFixed(3)} 1)" font-size="15" font-weight="700" fill="#5D4037" text-anchor="middle">${lab}</text>`;}
+  }
+  const sep=[];
+  for(let j=0;j<5;j++){const a=(j*72+18+rot)*R;sep.push([a,Math.cos(a)]);}
+  sep.sort((p,q)=>p[1]-q[1]);
+  sep.forEach(([a,co])=>{
+    const sn=Math.sin(a),tx=170+46*sn,ty=72+13*co,mx=170+23*sn,my=72+6.5*co,px=11*co,py=-3.2*sn;
+    cal+=`<path d="M170 72Q${(mx+px).toFixed(1)} ${(my+py).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}Q${(mx-px).toFixed(1)} ${(my-py).toFixed(1)} 170 72Z" fill="${co>0?'#4CAF50':'#388E3C'}" stroke="#2E7D32" stroke-width="1.4" stroke-linejoin="round"/>`;
+  });
+  cal+=`<path d="M170 74C170 62 172 52 177 43" fill="none" stroke="#558B2F" stroke-width="9" stroke-linecap="round"/><path d="M168.5 70C168.5 60 170 52 174 45" fill="none" stroke="#9CCC65" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>`;
+  const r1=$('#fc-ribs'),r2=$('#fc-ticks'),r3=$('#fc-cal');
+  if(r1)r1.innerHTML=rib;if(r2)r2.innerHTML=tk;if(r3)r3.innerHTML=cal;
 }
 function digitalSVG(){
   const brk=FC().run.phase!=='focus',col=brk?'#43A047':'#E53935';
@@ -1151,8 +1217,12 @@ function renderFocus(){
   const opts=S.tasks.items.filter(x=>x.list==='today'&&!x.done).map(x=>`<option value="${x.id}" ${x.id===r.taskId?'selected':''}>${esc(x.text)}</option>`).join('');
   const analog=c.mode==='analog';
   const td=today(),st=F.stats.day===td?F.stats:{n:0,min:0};
+  const chipV=r.phase==='focus'?[15,25,45,60]:r.phase==='short'?[3,5,10,15]:[10,15,20,30];
+  const setrow=`<div class="fcset ${r.running?'lock':''}"><button class="rb sm" data-a="fcminus" aria-label="One minute less">−</button><div class="fcin"><input id="fc-min" type="number" inputmode="numeric" min="1" max="180" value="${c[r.phase]}" aria-label="Minutes"><span>min</span></div><button class="rb sm" data-a="fcplus" aria-label="One minute more">+</button></div><div class="fcchips ${brk?'brk':''} ${r.running?'lock':''}">${chipV.map(v=>`<button class="chip ${c[r.phase]===v?'on':''}" data-a="fcchip" data-v="${v}">${v}</button>`).join('')}</div>`;
+  TMLAST=-999;
   APP.innerHTML=`<div class="tb"><div class="tbr"><h1 class="ttl"><span>Focus</span><small>Nikhil's Productivity Hub</small></h1><button class="ib" data-a="fcmode" aria-label="Switch between analog and digital">${analog?FCI.digits:FCI.dial}</button><button class="ib" data-a="fccfg" aria-label="Timer settings">${FCI.gear}</button></div><div class="hd tabsrow">${tabs}</div></div>
   <div class="fcw"><div class="fcs">${analog?tomatoSVG():digitalSVG()}</div>${analog?`<div class="fct" id="fc-t">00:00</div><div class="fcl" id="fc-l"></div>`:''}
+  ${setrow}
   <div class="dots">${dots}</div>
   <div class="fcc"><button class="rb" data-a="fcreset" aria-label="Reset">${FCI.reset}</button><button class="gob ${brk?'brk':''}" id="fc-go" data-a="fctoggle" aria-label="Start or pause"></button><button class="rb" data-a="fcskip" aria-label="Skip">${FCI.skip}</button></div>
   <div class="card fcard"><label class="fl" style="margin-top:0">Working on</label><select id="fc-task" data-a="fctask"><option value="">Nothing specific</option>${opts}</select><div class="fcstat">Today: ${st.n} session${st.n===1?'':'s'} · ${st.min} min</div></div></div>`;
@@ -1166,12 +1236,14 @@ function fcUpdate(){
   const t=$('#fc-t');if(t)t.textContent=pad(Math.floor(secs/60))+':'+pad(secs%60);
   const l=$('#fc-l');if(l)l.textContent=PH[r.phase]+' · round '+r.round+' of '+c.rounds;
   if(c.mode==='analog'){
-    const deg=Math.min(360,left/3600000*360);
-    const w=$('#fc-w');if(w)w.setAttribute('d',wedge(150,178,92,deg));
-    const h=$('#fc-h');if(h)h.setAttribute('transform','rotate('+deg.toFixed(2)+' 150 178)');
+    const L=DRAG?DRAG.val:left/60000;
+    if(Math.abs(L-TMLAST)>0.002){TMLAST=L;tmDraw(L);}
   } else {
     const ring=$('#fc-r');if(ring){const C=2*Math.PI*118;ring.setAttribute('stroke-dasharray',(C*Math.min(1,left/dur)).toFixed(1)+' '+C.toFixed(1));}
   }
+  const mi=$('#fc-min');if(mi&&document.activeElement!==mi)mi.value=c[r.phase];
+  document.querySelectorAll('.fcset,.fcchips').forEach(e=>e.classList.toggle('lock',r.running));
+  document.querySelectorAll('.fcchips .chip').forEach(b=>b.classList.toggle('on',+b.dataset.v===c[r.phase]));
   const go=$('#fc-go'),st=r.running?'p':'s';
   if(go&&go.dataset.st!==st){go.dataset.st=st;go.innerHTML=r.running?FCI.pause:FCI.play;}
 }
@@ -1185,6 +1257,48 @@ function fcLoop(){
   }
   fcUpdate();
 }
+let DRAG=null;
+function fcSetMin(m,final){
+  const F=FC(),r=F.run;if(r.running)return;
+  const ph=r.phase,mx={focus:180,short:60,long:120}[ph];
+  m=Math.min(mx,Math.max(1,Math.round(+m)||F.cfg[ph]));
+  F.cfg[ph]=m;r.left=m*60000;
+  const em=$('.tt.on em');if(em)em.textContent=m;
+  const mi=$('#fc-min');if(mi)mi.value=m;
+  if(final!==false)save();
+  fcUpdate();
+}
+function fcDragInit(){
+  document.addEventListener('pointerdown',ev=>{
+    const box=ev.target.closest&&ev.target.closest('.fcs');
+    if(!box||T!=='focus'||FC().cfg.mode!=='analog'||FC().run.running)return;
+    unlockAudio();
+    const svg=box.querySelector('svg'),w=svg.getBoundingClientRect().width||300;
+    const st=Math.min(60,fcDur(FC().run.phase)/60000);
+    DRAG={x:ev.clientX,start:st,val:st,k:340/w,id:ev.pointerId,box,moved:false};
+    box.classList.add('dg');
+    try{box.setPointerCapture(ev.pointerId)}catch(e){}
+  });
+  document.addEventListener('pointermove',ev=>{
+    if(!DRAG||ev.pointerId!==DRAG.id)return;
+    const dx=(ev.clientX-DRAG.x)*DRAG.k;
+    const v=Math.max(1,Math.min(60,DRAG.start-dx/14.45));
+    const prev=Math.round(DRAG.val),n=Math.round(v);
+    DRAG.val=v;
+    if(n!==Math.round(DRAG.start))DRAG.moved=true;
+    if(n!==prev){dialClick();try{navigator.vibrate&&navigator.vibrate(6)}catch(e){}fcSetMin(n,false);}
+    else fcUpdate();
+  });
+  const end=ev=>{
+    if(!DRAG||ev.pointerId!==DRAG.id)return;
+    const d=DRAG;DRAG=null;d.box.classList.remove('dg');
+    if(d.moved)fcSetMin(Math.round(d.val),true);else fcUpdate();
+  };
+  document.addEventListener('pointerup',end);
+  document.addEventListener('pointercancel',end);
+  document.addEventListener('change',ev=>{const el=ev.target;if(el&&el.id==='fc-min'){unlockAudio();fcSetMin(el.value,true);}});
+  document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target&&ev.target.id==='fc-min')ev.target.blur();});
+}
 function fcCfgSheet(){
   const c=FC().cfg;
   const num=(id,l,v,mx)=>`<div><label class="fl" style="margin-top:0">${l}</label><input id="${id}" type="number" inputmode="numeric" min="1" max="${mx}" value="${v}"></div>`;
@@ -1196,6 +1310,7 @@ function fcBoot(){
   if(F.stats.day&&F.stats.day!==today())F.stats={day:today(),n:0,min:0};
   const r=F.run;if(!r.running&&(!r.left||r.left>fcDur(r.phase)))r.left=fcDur(r.phase);
   if(r.running)wake(true);
+  fcDragInit();
   setInterval(fcLoop,200);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(FC().run.running)wake(true);fcLoop();}});
   fcLoop();
@@ -1217,6 +1332,9 @@ Object.assign(A,{
     if(i>=0)h.splice(i,1);else{if(visibleTabs().length<=1)return;h.push(id);}
     S.settings.tabHidden=h;save();render();
   },
+  fcminus(){unlockAudio();dialClick();fcSetMin(FC().cfg[FC().run.phase]-1,true)},
+  fcplus(){unlockAudio();dialClick();fcSetMin(FC().cfg[FC().run.phase]+1,true)},
+  fcchip(el){unlockAudio();dialClick();fcSetMin(+el.dataset.v,true)},
   fcmode(){FC().cfg.mode=FC().cfg.mode==='analog'?'digital':'analog';save();render()},
   fctoggle(){FC().run.running?fcPause():fcStart()},
   fcreset(){fcReset()},
