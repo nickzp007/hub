@@ -208,6 +208,42 @@ button:active{opacity:.75}
 .gob.brk{background:#43A047;box-shadow:0 4px 14px rgba(67,160,71,.45)}
 .fcard{margin:0 0 12px!important;text-align:left}
 .fcstat{margin-top:10px;font-size:13px;color:var(--sub)}
+.dlg{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 9dvh);transform:translateX(-50%);width:calc(100% - 24px);max-width:440px;max-height:80dvh;overflow:auto;background:var(--sheet);z-index:21;border-radius:18px;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.dlg h2{margin:0 0 10px;font-size:17px;font-weight:500}
+.dlgin{display:flex;align-items:center;gap:6px;border-bottom:2px solid var(--fab)}
+.dlgin input{border:0;padding:12px 0;font-size:17px}
+.dlg .row2,.sheet .row2{display:flex;align-items:center;gap:8px;margin-top:10px}
+.dlg .chips{padding:10px 0 0;margin:0}
+.dlg .chip{padding:7px 12px;font-size:13px}
+.chip.on{background:var(--fab);color:#fff}
+.chip.dt{position:relative;display:inline-flex;align-items:center;gap:4px}
+.chip.dt input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0}
+.dlg .ok{font-size:13px;color:#43A047;white-space:nowrap}
+.bigbtn{display:block;width:100%;height:50px;border-radius:12px;background:var(--fab);color:#fff;font-size:16px;font-weight:600;margin-top:14px}
+.amt{display:flex;align-items:baseline;gap:6px;border-bottom:2px solid var(--fab)}
+.amt b{font-size:30px;font-weight:300;color:var(--sub)}
+.amt input{border:0;font-size:34px;font-weight:300;padding:6px 0;font-variant-numeric:tabular-nums}
+.lb{font-size:13px;color:var(--sub)}
+.sum{margin-top:8px;font-size:13px;color:var(--sub);min-height:18px}
+.sph{margin:12px;border-radius:14px;padding:18px 18px 14px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.14);text-align:center}
+.sph .big{font-size:42px;font-weight:300;font-variant-numeric:tabular-nums;line-height:1.1}
+.sph small{display:block;color:var(--sub);font-size:13px;margin-top:3px}
+.neg{color:#E53935}.gr{color:#2E7D32}
+[data-theme=dark] .gr{color:#66BB6A}
+.spb{height:8px;border-radius:4px;background:var(--ring);overflow:hidden;margin:12px 0 8px}
+.spb i{display:block;height:100%;background:#43A047;border-radius:4px}
+.spb i.w{background:#FFB300}.spb i.o{background:#E53935}
+.spset{display:flex;gap:8px;align-items:center;margin:12px 0 6px}
+.spd{display:flex;justify-content:space-between;margin:16px 16px 6px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.spr{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 16px;background:var(--card);border-top:1px solid var(--line)}
+.spr .e{font-size:24px;width:34px;text-align:center;flex:none}
+.spr .t{flex:1;min-width:0}
+.spr .t span{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spr .t small{display:block;color:var(--sub);font-size:12px;margin-top:1px}
+.spr b{font-weight:500;font-variant-numeric:tabular-nums;flex:none}
+.hl{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.hl span{flex:1;color:var(--sub)}
+.hl button{color:var(--sub);width:28px;height:28px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -322,10 +358,12 @@ const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','De
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 function defFocus(){return {cfg:{focus:25,short:5,long:15,rounds:4,auto:false,tick:true,bell:true,wake:true,mode:'analog',log:true,actId:null},run:{phase:'focus',round:1,running:false,end:0,left:0,taskId:''},stats:{day:'',n:0,min:0}}}
 function mergeFocus(o){const d=defFocus();return {cfg:Object.assign(d.cfg,(o&&o.cfg)||{}),run:Object.assign(d.run,(o&&o.run)||{}),stats:Object.assign(d.stats,(o&&o.stats)||{})}}
-let S={habits:[],settings:{theme:'auto',weekStart:0,reverse:false,sort:'manual',hideCompleted:false,showArchived:false,tabOrder:['tasks','habits','time','focus'],tabHidden:[]},time:{activities:[],records:[],running:[],multi:false},tasks:{items:[],day:''},focus:defFocus()};
+function defSpend(){return {allow:null,items:[],led:[]}}
+function mergeSpend(o){const d=defSpend();o=o||{};return {allow:(typeof o.allow==='number'&&o.allow>0)?o.allow:null,items:Array.isArray(o.items)?o.items:d.items,led:Array.isArray(o.led)?o.led:d.led}}
+let S={habits:[],settings:{theme:'auto',weekStart:0,reverse:false,sort:'manual',hideCompleted:false,showArchived:false,tabOrder:['tasks','habits','time','focus'],tabHidden:[]},time:{activities:[],records:[],running:[],multi:false},tasks:{items:[],day:''},focus:defFocus(),spend:defSpend()};
 let T='tasks';
 let V={screen:'list',id:null,offset:0,reorder:false,form:null,unit:'week',day:today()};
-try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&Array.isArray(o.habits)){S.habits=o.habits;Object.assign(S.settings,o.settings||{});if(o.time)Object.assign(S.time,o.time);if(o.tasks&&Array.isArray(o.tasks.items))S.tasks=Object.assign({items:[],day:''},o.tasks);if(o.focus)S.focus=mergeFocus(o.focus);}}}catch(e){}
+try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&Array.isArray(o.habits)){S.habits=o.habits;Object.assign(S.settings,o.settings||{});if(o.time)Object.assign(S.time,o.time);if(o.tasks&&Array.isArray(o.tasks.items))S.tasks=Object.assign({items:[],day:''},o.tasks);if(o.focus)S.focus=mergeFocus(o.focus);if(o.spend)S.spend=mergeSpend(o.spend);}}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const $=s=>document.querySelector(s);
 const APP=$('#app'),M=$('#modal');
@@ -504,7 +542,7 @@ function renderSettings(){
   <label>First day of week</label><div class="segs">${segs('weekStart',[[0,'Sunday'],[1,'Monday'],[6,'Saturday']])}</div>
   <label class="hsec">BOTTOM BAR</label>
   <p style="margin:6px 0 2px;font-size:13px;color:var(--sub)">Reorder the tabs or hide the ones you don't use. Settings always stays last.</p>
-  ${tabList().map((id,i,l)=>`<div class="sw trow"><span>${{tasks:'Tasks',habits:'Habits',time:'Time',focus:'Focus'}[id]}</span><span class="tctl"><button data-a="tabup" data-id="${id}" ${i===0?'disabled':''} aria-label="Move up">▲</button><button data-a="tabdown" data-id="${id}" ${i===l.length-1?'disabled':''} aria-label="Move down">▼</button><button class="tg ${(st.tabHidden||[]).includes(id)?'':'on'}" data-a="tabtog" data-id="${id}" aria-label="Show tab"></button></span></div>`).join('')}
+  ${tabList().map((id,i,l)=>`<div class="sw trow"><span>${{tasks:'Tasks',habits:'Habits',time:'Time',focus:'Focus',spend:'Spend'}[id]}</span><span class="tctl"><button data-a="tabup" data-id="${id}" ${i===0?'disabled':''} aria-label="Move up">▲</button><button data-a="tabdown" data-id="${id}" ${i===l.length-1?'disabled':''} aria-label="Move down">▼</button><button class="tg ${(st.tabHidden||[]).includes(id)?'':'on'}" data-a="tabtog" data-id="${id}" aria-label="Show tab"></button></span></div>`).join('')}
   <label class="hsec">HABITS</label>
   <label>Sort habits by</label><div class="segs">${segs('sort',[['manual','Manual'],['name','Name'],['color','Color'],['score','Score']])}</div>
   <div class="sw" style="margin-top:12px"><span>Show newest day on the right</span><button class="tg ${st.reverse?'on':''}" data-a="tog" data-k="reverse"></button></div>
@@ -567,10 +605,13 @@ function exportSheet(kind){
   } else if(kind==='csvt'){
     text='Activity,Start,End,Minutes,Note\n'+S.time.records.slice().sort((a,b)=>a.start-b.start).map(r=>{const a=actById(r.aid);return [q(a?a.name:''),lt(r.start),lt(r.end),((r.end-r.start)/60000).toFixed(1),q(r.note)].join(',')}).join('\n');
     name='time-records.csv';type='text/csv';
+  } else if(kind==='csvs'){
+    text='Date,Amount,Category,Note,Total paid,With\n'+S.spend.items.slice().sort((a,b)=>a.ts-b.ts).map(x=>[x.day,x.amt,q((SP_CATS.find(k=>k[0]===x.cat)||[0,''])[1]),q(x.note),x.full,q(x.who)].join(',')).join('\n');
+    name='spending.csv';type='text/csv';
   } else {text=JSON.stringify(S,null,1);name='nikhil-hub-backup.json';type='application/json';}
   EXP={text,name,type};
   const pill=(k,l)=>`<button class="pill ${kind===k?'on':''}" style="${kind===k?'background:var(--fab)':''}" data-a="exportKind" data-k="${k}">${l}</button>`;
-  sheet(`<h2>Export data</h2><div class="seg-row">${pill('json','Backup (all)')}${pill('csvh','Habits CSV')}${pill('csvt','Time CSV')}</div><textarea class="x" id="x-t" readonly>${esc(text)}</textarea><div class="btns"><button class="btn" data-a="closeSheet">Close</button><button class="btn" data-a="copyExp">Copy</button><button class="btn p" data-a="dlExp">Download</button></div>`);
+  sheet(`<h2>Export data</h2><div class="seg-row">${pill('json','Backup (all)')}${pill('csvh','Habits CSV')}${pill('csvt','Time CSV')}${pill('csvs','Spend CSV')}</div><textarea class="x" id="x-t" readonly>${esc(text)}</textarea><div class="btns"><button class="btn" data-a="closeSheet">Close</button><button class="btn" data-a="copyExp">Copy</button><button class="btn p" data-a="dlExp">Download</button></div>`);
 }
 let EXP=null;
 function download(name,text,type){try{const b=new Blob([text],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);}catch(e){}}
@@ -589,6 +630,7 @@ function doImport(){
     if(o.time&&Array.isArray(o.time.activities))S.time=Object.assign({activities:[],records:[],running:[],multi:false},o.time);
     if(o.tasks&&Array.isArray(o.tasks.items))S.tasks=Object.assign({items:[],day:''},o.tasks);
     if(o.focus)S.focus=mergeFocus(o.focus);
+    if(o.spend)S.spend=mergeSpend(o.spend);
     save();applyTheme();closeSheet();T='habits';V={screen:'list',id:null,offset:0,reorder:false,form:null,unit:'week',day:today()};render();
   }catch(e){$('#x-err').textContent='That does not look like a valid backup.';}
 }
@@ -640,11 +682,12 @@ const A={
   export(){exportSheet('json')},exportKind(el){exportSheet(el.dataset.k)},
   copyExp(){copyText()},dlExp(){download(EXP.name,EXP.text,EXP.type)},
   import(){importSheet()},doImport(){doImport()},
-  wipe(){confirmSheet('Delete all data?','All tasks, habits, activities, records and timer data on this device will be removed. This cannot be undone.','Delete all',()=>{S.habits=[];S.time={activities:[],records:[],running:[],multi:S.time.multi};S.tasks={items:[],day:today()};S.focus=defFocus();save();V.screen='list';T=visibleTabs()[0];render()})},
+  wipe(){confirmSheet('Delete all data?','All tasks, habits, activities, records, spending and timer data on this device will be removed. This cannot be undone.','Delete all',()=>{S.habits=[];S.time={activities:[],records:[],running:[],multi:S.time.multi};S.tasks={items:[],day:today()};S.focus=defFocus();S.spend=defSpend();save();V.screen='list';T=visibleTabs()[0];render()})},
   about(){sheet(`<h2>Nikhil's Productivity Hub</h2><p>A simple habit tracker. Check off habits each day and watch your habit score grow: every repetition makes a habit stronger and every miss makes it weaker.</p><p>Tip: tap a day to check it, long-press a day to skip it or add a note.</p><div class="btns"><button class="btn p" data-a="closeSheet">OK</button></div>`)}
 };
 // ---------- tabs ----------
 const TIC={
+  sp:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 5h11M6.5 10h11M9 5c4.2 0 6 2 6 5s-2.4 4.5-6 4.5L15.5 20"/></svg>',
   f:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="7"/><path d="M12 7c-.5-2-2.2-2.8-4-2.2M12 7c.5-2 2.2-2.8 4-2.2M12 14l2.6-1.6M12 14V10.5"/></svg>',
   k:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L6.8 5M3.5 12l1.2 1.2L6.8 11M3.5 18l1.2 1.2L6.8 17"/></svg>',
   h:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>',
@@ -864,6 +907,8 @@ Object.assign(A,{
 });
 // ---------- tasks (today / tomorrow) ----------
 const TK={view:'today'};
+let TKD='today',TKOK=null;
+const tkDestChips=()=>['today','tomorrow'].map(v=>`<button class="chip ${TKD===v?'on':''}" data-a="tkdest" data-v="${v}">${v==='today'?'Today':'Tomorrow'}</button>`).join('');
 const TKI={
   arrowR:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   arrowL:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
@@ -900,8 +945,8 @@ function tkBody(){
   }
   if(!items.length){
     out+=l==='today'
-      ?`<div class="empty" style="padding:60px 32px"><b>Nothing for today</b>Add a task above, or enjoy the free time.</div>`
-      :`<div class="empty" style="padding:60px 32px"><b>Nothing planned yet</b>Add tasks here and they move to Today at midnight.</div>`;
+      ?`<div class="empty" style="padding:60px 32px"><b>Nothing for today</b>Tap + to add a task, or enjoy the free time.</div>`
+      :`<div class="empty" style="padding:60px 32px"><b>Nothing planned yet</b>Tap + to plan tasks here. They move to Today at midnight.</div>`;
   } else {
     if(l==='today'&&open===0) out+=`<div class="alldone"><span>${TKI.tick}</span>All done for today. Nice work.</div>`;
     out+=`<div class="tkl">${items.map(tkRow).join('')}</div>`;
@@ -914,7 +959,7 @@ function renderTasks(){
   const c=tkCounts();
   const lab=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
   APP.innerHTML=`<div class="tb"><div class="tbr"><h1 class="ttl"><span>Tasks</span><small>${esc(lab)}</small></h1></div><div class="hd tabsrow"><button class="tt ${TK.view==='today'?'on':''}" data-a="tkview" data-v="today">Today<em id="c-today">${c.today}</em></button><button class="tt ${TK.view==='tomorrow'?'on':''}" data-a="tkview" data-v="tomorrow">Tomorrow<em id="c-tom">${c.tom}</em></button></div></div>
-  <div class="tkadd"><input id="tk-in" placeholder="${TK.view==='today'?'Add a task for today':'Plan something for tomorrow'}" enterkeyhint="done" autocomplete="off" maxlength="200"><button class="emb" data-a="tkemo" aria-label="Emoji">😊</button><button class="tkgo" data-a="tkadd" aria-label="Add task">${TKI.up}</button></div><div id="tk-emo" style="display:none;margin:0 12px 8px" class="emo">${EMO.map(e=>`<button type="button" data-a="emo" data-t="tk-in" data-mode="add" data-e="${e}">${e}</button>`).join('')}</div><div class="chips">${TASK_PRESETS.map(p=>`<button class="chip" data-a="tkchip" data-v="${p[0]} ${p[1]}">${p[0]} ${p[1]}</button>`).join('')}</div><div id="tkbody">${tkBody()}</div>`;
+  <div id="tkbody">${tkBody()}</div><button class="fab" data-a="tkopen" aria-label="Add task">${IC.plus}</button>`;
 }
 function tkRefresh(){
   const c=tkCounts(),a=$('#c-today'),b=$('#c-tom'),body=$('#tkbody');
@@ -942,9 +987,16 @@ Object.assign(A,{
   tkadd(){
     const i=$('#tk-in');if(!i)return;const v=i.value.trim();
     if(!v){i.focus();return;}
-    S.tasks.items.push({id:uid(),text:v,list:TK.view,done:false,created:Date.now(),doneAt:0});
+    S.tasks.items.push({id:uid(),text:v,list:TKD,done:false,created:Date.now(),doneAt:0});
     save();i.value='';tkRefresh();i.focus();
+    const ok=$('#tk-ok');if(ok){ok.textContent='✓ Added';clearTimeout(TKOK);TKOK=setTimeout(()=>{ok.textContent=''},1400);}
   },
+  tkopen(){
+    TKD=TK.view;
+    dlg(`<h2>New task</h2><div class="dlgin"><input id="tk-in" placeholder="What needs doing?" enterkeyhint="done" autocomplete="off" maxlength="200"><button class="emb" data-a="tkemo" aria-label="Emoji">😊</button></div><div id="tk-emo" style="display:none;margin-top:8px" class="emo">${EMO.map(e=>`<button type="button" data-a="emo" data-t="tk-in" data-mode="add" data-e="${e}">${e}</button>`).join('')}</div><div class="chips" style="padding:10px 0 0">${TASK_PRESETS.map(p=>`<button class="chip" data-a="tkchip" data-v="${p[0]} ${p[1]}">${p[0]} ${p[1]}</button>`).join('')}</div><div class="row2"><div id="tk-dest" style="display:flex;gap:8px">${tkDestChips()}</div><span id="tk-ok" class="ok"></span><button class="btn p" style="margin-left:auto" data-a="tkadd">Add</button></div>`);
+    $('#tk-in').focus();
+  },
+  tkdest(el){TKD=el.dataset.v;$('#tk-dest').innerHTML=tkDestChips()},
   tktog(el){const x=tkGet(el.dataset.id);if(!x)return;x.done=!x.done;x.doneAt=x.done?Date.now():0;save();tkRefresh()},
   tkmove(el){tkMove(el.dataset.id)},
   tkedit(el){
@@ -994,7 +1046,7 @@ function emoGrid(target,mode,id){
 }
 
 // ---------- bottom bar order ----------
-const TAB_IDS=['tasks','habits','time','focus'];
+const TAB_IDS=['tasks','habits','time','focus','spend'];
 function tabList(){
   const saved=(S.settings.tabOrder||[]).filter(id=>TAB_IDS.includes(id));
   TAB_IDS.forEach(id=>{if(!saved.includes(id))saved.push(id)});
@@ -1007,7 +1059,7 @@ function visibleTabs(){
 }
 function renderTabs(){
   const hide=(T==='habits'&&V.screen==='form');
-  const meta={tasks:['Tasks',TIC.k],habits:['Habits',TIC.h],time:['Time',TIC.t],focus:['Focus',TIC.f],settings:['Settings',TIC.s]};
+  const meta={tasks:['Tasks',TIC.k],habits:['Habits',TIC.h],time:['Time',TIC.t],focus:['Focus',TIC.f],spend:['Spend',TIC.sp],settings:['Settings',TIC.s]};
   const ids=visibleTabs().concat(['settings']);
   const open=S.tasks?tkCounts().today:0;
   $('#tabs').innerHTML=hide?'':`<div class="tin">${ids.map(id=>`<button class="tab ${T===id?'on':''}" data-a="tab" data-t="${id}"><i class="ti">${meta[id][1]}${id==='tasks'&&open>0?`<b class="bdg">${open>99?'99+':open}</b>`:''}</i><span>${meta[id][0]}</span></button>`).join('')}</div>`;
@@ -1317,7 +1369,7 @@ function fcBoot(){
 }
 
 Object.assign(A,{
-  emo(el){const t=$('#'+el.dataset.t);if(!t)return;if(el.dataset.mode==='set')t.value=el.dataset.e;else{t.value+=el.dataset.e;t.focus();}},
+  emo(el){const t=$('#'+el.dataset.t);if(!t)return;if(el.dataset.mode==='set')t.value=el.dataset.e;else{t.value+=el.dataset.e;t.focus();}const p=el.closest('#tk-emo');if(p)p.style.display='none';},
   tkemo(){const p=$('#tk-emo');if(p)p.style.display=p.style.display==='none'?'flex':'none'},
   tkchip(el){const i=$('#tk-in');if(!i)return;i.value=el.dataset.v+' ';i.focus();},
   actpreset(el){
@@ -1358,6 +1410,217 @@ Object.assign(A,{
   fcstartclose(){closeSheet();if(T!=='focus'){T='focus';}render();fcStart()}
 });
 
+// ---------- popup (centre card, easy to reach) ----------
+function dlg(html){M.innerHTML=`<div class="back" data-a="closeSheet"></div><div class="dlg">${html}</div>`;M.className='on';}
+
+// ---------- spend ----------
+const SP_CATS=[['🍽️','Food'],['☕','Tea & snacks'],['⛽','Petrol'],['🚌','Travel'],['🛒','Groceries'],['🛍️','Shopping'],['💊','Health'],['📱','Bills'],['🎬','Fun'],['🎁','Other']];
+const SP={view:'spend',more:7};
+const r2=n=>Math.round((+n||0)*100)/100;
+const inr=n=>'₹'+Number(r2(n)).toLocaleString('en-IN',{maximumFractionDigits:2});
+const spParse=s=>{const v=parseFloat(String(s==null?'':s).replace(/,/g,''));return isFinite(v)&&v>0?r2(v):0};
+const dayLabel=d=>{if(d===today())return 'Today';if(d===addDays(today(),-1))return 'Yesterday';const dt=parse(d);return DOW[dt.getDay()]+', '+dt.getDate()+' '+MON[dt.getMonth()]};
+const spSum=(a,b)=>r2(S.spend.items.filter(x=>x.day>=a&&x.day<=b).reduce((s,x)=>s+x.amt,0));
+const spNet=w=>r2(S.spend.led.filter(l=>l.who===w).reduce((s,l)=>s+l.amt,0));
+function spPeople(){
+  const m=new Map();S.spend.led.forEach(l=>m.set(l.who,r2((m.get(l.who)||0)+l.amt)));
+  return [...m.entries()].filter(p=>Math.abs(p[1])>=0.01).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+}
+function spNames(){
+  const c=new Map();S.spend.led.forEach(l=>c.set(l.who,(c.get(l.who)||0)+1));
+  return [...c.entries()].sort((a,b)=>b[1]-a[1]).map(e=>e[0]).slice(0,6);
+}
+function spRow(x){
+  if(x.cat==='0')return `<button class="spr" data-a="spedit" data-id="${x.id}"><span class="e">✅</span><span class="t"><span>No spending</span></span><b></b></button>`;
+  const c=SP_CATS.find(k=>k[0]===x.cat),title=x.note||(c?c[1]:'Spent');
+  let sub='';
+  if(x.who)sub=x.by==='friend'?`${esc(x.who)} paid ${inr(x.full)} · you owe ${inr(x.amt)}`:`You paid ${inr(x.full)} · ${esc(x.who)} owes ${inr(x.full-x.amt)}`;
+  return `<button class="spr" data-a="spedit" data-id="${x.id}"><span class="e">${x.cat||'💸'}</span><span class="t"><span>${esc(title)}</span>${sub?`<small>${sub}</small>`:''}</span><b>${inr(x.amt)}</b></button>`;
+}
+function spMain(td){
+  const sp=S.spend,al=sp.allow||0,wk=bucketKey(td,'week',S.settings.weekStart||0),t=spSum(td,td),w=spSum(wk,td);
+  let hero;
+  if(al>0){
+    const left=r2(al-t),pct=Math.min(100,t/al*100),cls=t>al?'o':(t>al*.8?'w':'');
+    hero=`<div class="sph"><div class="big ${left<0?'neg':''}">${inr(Math.abs(left))}</div><small>${left<0?'over today':'left today'}</small><div class="spb"><i class="${cls}" style="width:${pct.toFixed(0)}%"></i></div><small>Spent ${inr(t)} of ${inr(al)} today</small><small>This week ${inr(w)} of ${inr(al*7)}</small></div>`;
+  } else {
+    hero=`<div class="sph"><div class="big">${inr(t)}</div><small>spent today · this week ${inr(w)}</small><div class="spset"><input id="sp-al" type="text" inputmode="decimal" placeholder="Daily allowance, e.g. 500"><button class="btn p" data-a="spsetal">Set</button></div><small>One number to watch each day. Leave out rent and fixed bills.</small></div>`;
+  }
+  const y=addDays(td,-1),has=d=>sp.items.some(x=>x.day===d);
+  const nudge=(sp.items.some(x=>x.day<td)&&!has(y)&&!has(td))
+    ?`<div class="nudge" style="margin-top:12px">Nothing logged for yesterday. Add it now so one miss stays one miss.<div class="btns" style="margin-top:8px"><button class="btn" data-a="spnone">Spent nothing</button><button class="btn p" data-a="spyest">Add for yesterday</button></div></div>`:'';
+  const days=[...new Set(sp.items.map(x=>x.day))].sort().reverse(),shown=days.slice(0,SP.more);
+  const list=shown.map(d=>{
+    const its=sp.items.filter(x=>x.day===d).sort((a,b)=>b.ts-a.ts),tot=r2(its.reduce((s,x)=>s+x.amt,0));
+    return `<div class="spd"><span>${dayLabel(d)}</span><span>${inr(tot)}</span></div>${its.map(spRow).join('')}`;
+  }).join('');
+  const more=days.length>shown.length?`<button class="mi" style="text-align:center;color:var(--sub);border:0" data-a="spmore">Show earlier days</button>`:'';
+  const empty=days.length?'':`<div class="empty" style="padding:40px 32px"><b>Nothing logged yet</b>Tap + the moment you pay. Only the amount is needed.</div>`;
+  return hero+nudge+list+more+empty;
+}
+function spFriends(net){
+  const owed=r2(net.filter(p=>p[1]>0).reduce((s,p)=>s+p[1],0)),owe=r2(-net.filter(p=>p[1]<0).reduce((s,p)=>s+p[1],0));
+  const sum=net.length?`<div class="sph"><div class="two" style="text-align:center"><div style="flex:1"><div class="big gr" style="font-size:28px">${inr(owed)}</div><small>friends owe you</small></div><div style="flex:1"><div class="big neg" style="font-size:28px">${inr(owe)}</div><small>you owe</small></div></div></div>`:'';
+  const rows=net.map(p=>`<button class="spr" data-a="spperson" data-w="${esc(p[0])}"><span class="e">${p[1]>0?'🟢':'🔴'}</span><span class="t"><span>${esc(p[0])}</span><small>${p[1]>0?'owes you':'you owe'}</small></span><b class="${p[1]>0?'gr':'neg'}">${inr(Math.abs(p[1]))}</b></button>`).join('');
+  const empty=net.length?'':`<div class="empty" style="padding:50px 32px"><b>All settled</b>When you split a bill, what friends owe you (or you owe them) shows up here.</div>`;
+  return sum+`<div style="margin-top:12px">${rows}</div>${empty}<button class="mi" style="margin-top:8px;text-align:center;color:var(--fab);border:0" data-a="splent">＋ Lent or borrowed money</button>`;
+}
+function renderSpend(){
+  const net=spPeople(),td=today();
+  const tabs=`<button class="tt ${SP.view==='spend'?'on':''}" data-a="spview" data-v="spend">Spending</button><button class="tt ${SP.view==='friends'?'on':''}" data-a="spview" data-v="friends">Friends${net.length?`<em>${net.length}</em>`:''}</button>`;
+  APP.innerHTML=`<div class="tb"><div class="tbr"><h1 class="ttl"><span>Spend</span><small>Nikhil's Productivity Hub</small></h1><button class="ib" data-a="spallow" aria-label="Daily allowance">${FCI.gear}</button></div><div class="hd tabsrow">${tabs}</div></div>${SP.view==='spend'?spMain(td):spFriends(net)}<button class="fab" data-a="spopen" aria-label="Add spending">${IC.plus}</button>`;
+}
+
+// ---- add-spending popup ----
+let SPD=null;
+function spCatChips(){return SP_CATS.map(c=>`<button class="chip ${SPD.cat===c[0]?'on':''}" data-a="spcat" data-c="${c[0]}">${c[0]} ${c[1]}</button>`).join('')}
+function spDayChips(){
+  const td=today(),y=addDays(td,-1),other=SPD.day!==td&&SPD.day!==y;
+  return `<button class="chip ${SPD.day===td?'on':''}" data-a="spday" data-d="${td}">Today</button><button class="chip ${SPD.day===y?'on':''}" data-a="spday" data-d="${y}">Yesterday</button><label class="chip dt ${other?'on':''}" aria-label="Pick another date">📅${other?' '+esc(dayLabel(SPD.day)):''}<input type="date" id="sp-date" max="${td}" value="${SPD.day}"></label><button class="chip ${SPD.split?'on':''}" data-a="spsplit">Split ▾</button>`;
+}
+function spNameChips(){return spNames().map(n=>`<button class="chip ${SPD.who===n?'on':''}" data-a="spname" data-n="${esc(n)}">${esc(n)}</button>`).join('')}
+function spOptsHTML(){
+  return `<div class="row2"><button class="chip ${SPD.by==='me'?'on':''}" data-a="spby" data-v="me">I paid</button><button class="chip ${SPD.by==='friend'?'on':''}" data-a="spby" data-v="friend">Friend paid</button></div><div class="chips" id="sp-names" style="padding:8px 0 0">${spNameChips()}</div><input id="sp-who" placeholder="Friend's name (or group)" value="${esc(SPD.who)}" maxlength="30" autocomplete="off" enterkeyhint="done" style="margin-top:4px"><div class="row2"><span class="lb">Split between</span>${[2,3,4,5].map(n=>`<button class="chip ${!SPD.custom&&SPD.n===n?'on':''}" data-a="spn" data-n="${n}">${n}</button>`).join('')}<button class="chip ${SPD.custom?'on':''}" data-a="spn" data-n="0">Custom</button></div>${SPD.custom?`<input id="sp-my" type="text" inputmode="decimal" placeholder="Your share ₹" value="${esc(SPD.my)}" style="margin-top:6px">`:''}<div class="sum" id="sp-sum"></div>`;
+}
+function spCalc(){
+  const full=spParse($('#sp-amt').value);let my=full;
+  if(SPD.split){
+    if(SPD.custom){const v=spParse(SPD.my);my=v?Math.min(full,v):full;}
+    else my=r2(full/SPD.n);
+  }
+  return {full,my:r2(my),other:r2(full-my)};
+}
+function spUpd(){
+  const c=spCalc(),go=$('#sp-go'),sm=$('#sp-sum');
+  if(go)go.textContent=c.full?(SPD.split?'Add · your share '+inr(c.my):'Add '+inr(c.full)):'Add';
+  if(sm){
+    const w=(SPD.who||'').trim()||'Friend';
+    sm.textContent=!c.full?'':(SPD.by==='me'?`You ${inr(c.my)} · ${w} owes you ${inr(c.other)}`:`${w} paid ${inr(c.full)} · you owe ${w} ${inr(c.my)}`);
+  }
+}
+function spDlg(day){
+  SPD={day:day||today(),cat:'',split:false,by:'me',who:'',n:2,custom:false,my:''};
+  dlg(`<h2>Add spending</h2><div class="amt"><b>₹</b><input id="sp-amt" type="text" inputmode="decimal" placeholder="0" autocomplete="off" maxlength="10"></div><div class="chips" id="sp-cats" style="padding:10px 0 0">${spCatChips()}</div><div class="row2" id="sp-days" style="flex-wrap:wrap">${spDayChips()}</div><div id="sp-opts" style="display:none"></div><button class="bigbtn" id="sp-go" data-a="spadd">Add</button>`);
+  $('#sp-amt').focus();
+}
+function spLent(){
+  SPD={dir:'lent',who:''};
+  dlg(`<h2>Lent or borrowed</h2><div class="row2" style="margin-top:0"><button class="chip on" id="sl-l" data-a="sldir" data-v="lent">I lent</button><button class="chip" id="sl-b" data-a="sldir" data-v="borrowed">I borrowed</button></div><div class="amt" style="margin-top:12px"><b>₹</b><input id="sl-amt" type="text" inputmode="decimal" placeholder="0" autocomplete="off" maxlength="10"></div><div class="chips" id="sl-names" style="padding:8px 0 0">${spNames().map(n=>`<button class="chip" data-a="slname" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div><input id="sl-who" placeholder="Friend's name" maxlength="30" autocomplete="off" style="margin-top:4px"><p style="font-size:12px;color:var(--sub);margin:8px 0 0">This is not counted as spending.</p><button class="bigbtn" data-a="sladd">Save</button>`);
+  $('#sl-amt').focus();
+}
+
+Object.assign(A,{
+  spview(el){SP.view=el.dataset.v;render()},
+  spmore(){SP.more+=7;render()},
+  spopen(){spDlg()},
+  spyest(){spDlg(addDays(today(),-1))},
+  spnone(){const y=addDays(today(),-1);S.spend.items.push({id:uid(),ts:Date.now(),day:y,amt:0,full:0,cat:'0',note:'',who:'',by:'me'});save();render()},
+  spcat(el){SPD.cat=SPD.cat===el.dataset.c?'':el.dataset.c;$('#sp-cats').innerHTML=spCatChips()},
+  spday(el){SPD.day=el.dataset.d;$('#sp-days').innerHTML=spDayChips()},
+  spsplit(){
+    SPD.split=!SPD.split;
+    $('#sp-days').innerHTML=spDayChips();
+    const o=$('#sp-opts');o.style.display=SPD.split?'block':'none';
+    if(SPD.split){const a=$('#sp-amt');if(a)a.blur();}
+    if(SPD.split){o.innerHTML=spOptsHTML();const w=$('#sp-who');if(w&&!SPD.who&&!spNames().length)w.focus();}
+    spUpd();
+  },
+  spby(el){SPD.by=el.dataset.v;$('#sp-opts').innerHTML=spOptsHTML();spUpd()},
+  spname(el){SPD.who=el.dataset.n;const w=$('#sp-who');if(w){w.value=SPD.who;w.style.borderBottomColor='';}$('#sp-names').innerHTML=spNameChips();spUpd()},
+  spn(el){
+    const n=+el.dataset.n;
+    if(n===0)SPD.custom=true;else{SPD.custom=false;SPD.n=n;}
+    $('#sp-opts').innerHTML=spOptsHTML();spUpd();
+    if(SPD.custom){const m=$('#sp-my');if(m)m.focus();}
+  },
+  spadd(){
+    const c=spCalc();
+    if(!c.full){const a=$('#sp-amt');a.focus();a.parentElement.style.borderBottomColor='#E53935';return;}
+    let who='';
+    if(SPD.split){
+      who=(SPD.who||'').trim();
+      if(!who){const w=$('#sp-who');if(w){w.focus();w.style.borderBottomColor='#E53935';}return;}
+    }
+    const id=uid(),ts=Date.now(),cat=SP_CATS.find(k=>k[0]===SPD.cat);
+    const e={id,ts,day:SPD.day,amt:SPD.split?c.my:c.full,full:c.full,cat:SPD.cat,note:'',who,by:SPD.split?SPD.by:'me'};
+    S.spend.items.push(e);
+    if(SPD.split){
+      if(SPD.by==='me'&&c.other>0)S.spend.led.push({id:uid(),ts,who,amt:c.other,note:cat?cat[1]:'Shared bill',eid:id});
+      if(SPD.by==='friend'&&c.my>0)S.spend.led.push({id:uid(),ts,who,amt:-c.my,note:cat?cat[1]:'Shared bill',eid:id});
+    }
+    save();closeSheet();SP.view='spend';render();toast('Added '+inr(e.amt));
+  },
+  spedit(el){
+    const x=S.spend.items.find(i=>i.id===el.dataset.id);if(!x)return;
+    const zero=x.cat==='0';
+    sheet(`<h2>${zero?'No spending':'Edit spending'}</h2>${zero?'':`<label class="fl" style="margin-top:0">Amount${x.who?' (your share)':''}</label><input id="se-amt" type="text" inputmode="decimal" value="${x.amt}" ${x.who?'disabled':''}>${x.who?'<p style="font-size:12px;color:var(--sub);margin:6px 0 0">Split entries keep their amount. Delete and add again to change it.</p>':''}<label class="fl">Note</label><input id="se-note" value="${esc(x.note)}" maxlength="60" autocomplete="off" placeholder="Optional">`}<div class="btns"><button class="btn" style="color:#E53935;margin-right:auto" data-a="spdel" data-id="${x.id}">Delete</button><button class="btn" data-a="closeSheet">Cancel</button>${zero?'':`<button class="btn p" data-a="spsave" data-id="${x.id}">Save</button>`}</div>`);
+  },
+  spsave(el){
+    const x=S.spend.items.find(i=>i.id===el.dataset.id);if(!x)return;
+    x.note=$('#se-note').value.trim();
+    if(!x.who){const v=spParse($('#se-amt').value);if(v){x.amt=v;x.full=v;}}
+    save();closeSheet();render();
+  },
+  spdel(el){
+    const id=el.dataset.id;
+    S.spend.items=S.spend.items.filter(i=>i.id!==id);S.spend.led=S.spend.led.filter(l=>l.eid!==id);
+    save();closeSheet();render();
+  },
+  spperson(el){
+    const w=el.dataset.w,net=spNet(w);
+    const lines=S.spend.led.filter(l=>l.who===w).sort((a,b)=>b.ts-a.ts).slice(0,12).map(l=>{
+      const d=new Date(l.ts);
+      return `<div class="hl"><span>${d.getDate()} ${MON[d.getMonth()]} · ${esc(l.pay?'Payment':(l.note||''))}</span><b class="${l.amt>0?'gr':'neg'}">${l.amt>0?'+':'−'}${inr(Math.abs(l.amt))}</b><button data-a="spdelline" data-id="${l.id}" data-w="${esc(w)}" aria-label="Remove line">✕</button></div>`;
+    }).join('');
+    sheet(`<h2>${esc(w)}</h2><p style="margin:0 0 4px">${net>0?`${esc(w)} owes you <b>${inr(net)}</b>`:net<0?`You owe ${esc(w)} <b>${inr(-net)}</b>`:'All settled'}</p>${net?`<label class="fl">${net>0?'Amount they paid you':'Amount you paid them'} (₹)</label><input id="sf-amt" type="text" inputmode="decimal" value="${Math.abs(net)}"><button class="bigbtn" data-a="spsettle" data-w="${esc(w)}">Mark as paid</button>`:''}<div style="margin-top:14px">${lines}</div><div class="btns"><button class="btn" data-a="closeSheet">Close</button></div>`);
+  },
+  spsettle(el){
+    const w=el.dataset.w,net=spNet(w);if(!net)return;
+    let a=spParse($('#sf-amt').value);if(!a)return;a=Math.min(a,Math.abs(net));
+    S.spend.led.push({id:uid(),ts:Date.now(),who:w,amt:net>0?-a:a,note:'',pay:true});
+    save();closeSheet();render();toast(net>0?`${w} paid you ${inr(a)}`:`You paid ${w} ${inr(a)}`);
+  },
+  spdelline(el){
+    S.spend.led=S.spend.led.filter(l=>l.id!==el.dataset.id);save();
+    const w=el.dataset.w;if(Math.abs(spNet(w))<0.01&&!S.spend.led.some(l=>l.who===w)){closeSheet();render();}
+    else{render();A.spperson({dataset:{w}});}
+  },
+  splent(){spLent()},
+  sldir(el){SPD.dir=el.dataset.v;$('#sl-l').classList.toggle('on',SPD.dir==='lent');$('#sl-b').classList.toggle('on',SPD.dir==='borrowed')},
+  slname(el){SPD.who=el.dataset.n;$('#sl-who').value=SPD.who;document.querySelectorAll('#sl-names .chip').forEach(b=>b.classList.toggle('on',b.dataset.n===SPD.who))},
+  sladd(){
+    const a=spParse($('#sl-amt').value),w=$('#sl-who').value.trim();
+    if(!a){$('#sl-amt').focus();$('#sl-amt').parentElement.style.borderBottomColor='#E53935';return;}
+    if(!w){$('#sl-who').focus();$('#sl-who').style.borderBottomColor='#E53935';return;}
+    S.spend.led.push({id:uid(),ts:Date.now(),who:w,amt:SPD.dir==='lent'?a:-a,note:SPD.dir==='lent'?'Lent':'Borrowed'});
+    save();closeSheet();SP.view='friends';render();
+  },
+  spallow(){
+    const al=S.spend.allow||'';
+    sheet(`<h2>Daily allowance</h2><p>The amount you are happy to spend each day. Leave out rent and fixed bills.</p><div class="amt"><b>₹</b><input id="sa-amt" type="text" inputmode="decimal" value="${al}" placeholder="500" autocomplete="off"></div><div class="btns"><button class="btn" data-a="closeSheet">Cancel</button><button class="btn p" data-a="spsaveal">Save</button></div>`);
+  },
+  spsaveal(){S.spend.allow=spParse($('#sa-amt').value)||null;save();closeSheet();render()},
+  spsetal(){const v=spParse($('#sp-al').value);if(!v){$('#sp-al').focus();return;}S.spend.allow=v;save();render()}
+});
+document.addEventListener('input',ev=>{
+  const t=ev.target,id=t&&t.id;if(!id||!SPD)return;
+  if(id==='sp-amt'||id==='sp-my'){if(id==='sp-my')SPD.my=t.value;t.style.borderBottomColor='';if(t.parentElement.classList.contains('amt'))t.parentElement.style.borderBottomColor='';spUpd();}
+  else if(id==='sp-who'){SPD.who=t.value;t.style.borderBottomColor='';document.querySelectorAll('#sp-names .chip').forEach(b=>b.classList.toggle('on',b.dataset.n===SPD.who));spUpd();}
+});
+document.addEventListener('change',ev=>{
+  if(ev.target&&ev.target.id==='sp-date'&&SPD){SPD.day=ev.target.value||today();$('#sp-days').innerHTML=spDayChips();}
+});
+document.addEventListener('keydown',ev=>{
+  const id=ev.target&&ev.target.id;
+  if(ev.key==='Enter'&&id==='sp-amt'){ev.preventDefault();SPD&&SPD.split?ev.target.blur():A.spadd();}
+  else if(ev.key==='Enter'&&(id==='sp-who'||id==='sp-my')){ev.preventDefault();ev.target.blur();}
+});
+// tapping anywhere outside the emoji panel closes it
+document.addEventListener('pointerdown',ev=>{
+  const p=$('#tk-emo');
+  if(p&&p.style.display!=='none'&&!ev.target.closest('#tk-emo,.emb'))p.style.display='none';
+},true);
+
 document.addEventListener('click',ev=>{
   const el=ev.target.closest('[data-a]');if(!el)return;
   if(el.tagName==='SELECT'||el.type==='radio')return;
@@ -1393,6 +1656,7 @@ function render(){
 }
 function draw(){
   if(T==='focus')renderFocus();
+  else if(T==='spend')renderSpend();
   else if(T==='tasks')renderTasks();
   else if(T==='time')renderTime();
   else if(T==='settings')renderSettings();
