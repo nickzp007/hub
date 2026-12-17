@@ -209,7 +209,7 @@ button:active{opacity:.75}
 .fcard{margin:0 0 12px!important;text-align:left}
 .fcstat{margin-top:10px;font-size:13px;color:var(--sub)}
 .dlg{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 9dvh);transform:translateX(-50%);width:calc(100% - 24px);max-width:440px;max-height:80dvh;overflow:auto;background:var(--sheet);z-index:21;border-radius:18px;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
-.dlg h2{margin:0 0 10px;font-size:17px;font-weight:500}
+.dlg h2{margin:0 0 10px;font-size:17px;font-weight:500;color:var(--tx)}
 .dlgin{display:flex;align-items:center;gap:6px;border-bottom:2px solid var(--fab)}
 .dlgin input{border:0;padding:12px 0;font-size:17px}
 .dlg .row2,.sheet .row2{display:flex;align-items:center;gap:8px;margin-top:10px}
@@ -241,6 +241,19 @@ button:active{opacity:.75}
 .spr .t span{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spr .t small{display:block;color:var(--sub);font-size:12px;margin-top:1px}
 .spr b{font-weight:500;font-variant-numeric:tabular-nums;flex:none}
+.dh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.dh h2{margin:0}
+.lnk{color:var(--fab);font-size:14px;font-weight:500;padding:6px 2px}
+.btn2{display:block;width:100%;height:44px;border-radius:12px;border:1.5px solid var(--line);font-size:15px;font-weight:500;margin-top:12px;color:var(--tx)}
+.srow{display:flex;align-items:flex-start;gap:8px;margin-top:12px}
+.srow .lb{width:52px;flex:none;padding-top:9px}
+.chs{display:flex;flex-wrap:wrap;gap:8px;flex:1}
+.newn{display:flex;align-items:center;gap:8px;margin-top:8px}
+.newn input{flex:1}
+.op{font-style:normal;color:#E65100}
+.ok2{font-style:normal;color:#2E7D32}
+[data-theme=dark] .op{color:#FFB74D}
+[data-theme=dark] .ok2{color:#66BB6A}
 .hl{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
 .hl span{flex:1;color:var(--sub)}
 .hl button{color:var(--sub);width:28px;height:28px}
@@ -1426,15 +1439,38 @@ function spPeople(){
   const m=new Map();S.spend.led.forEach(l=>m.set(l.who,r2((m.get(l.who)||0)+l.amt)));
   return [...m.entries()].filter(p=>Math.abs(p[1])>=0.01).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
 }
-function spNames(){
+function spNames(n){
   const c=new Map();S.spend.led.forEach(l=>c.set(l.who,(c.get(l.who)||0)+1));
-  return [...c.entries()].sort((a,b)=>b[1]-a[1]).map(e=>e[0]).slice(0,6);
+  return [...c.entries()].sort((a,b)=>b[1]-a[1]).map(e=>e[0]).slice(0,n||6);
+}
+// Which ledger lines are still unpaid? Payments clear the oldest debts first, so the newest ones stay open.
+let SPOM={};
+function spOpenMap(){
+  const m={},by=new Map();
+  S.spend.led.forEach(l=>{if(!by.has(l.who))by.set(l.who,[]);by.get(l.who).push(l)});
+  by.forEach(lines=>{
+    const net=r2(lines.reduce((t,l)=>t+l.amt,0));
+    if(Math.abs(net)>=0.01){
+      const sg=net>0?1:-1;let rem=Math.abs(net);
+      lines.map((l,i)=>[l,i]).filter(p=>!p[0].pay&&Math.sign(p[0].amt)===sg).sort((x,y)=>y[0].ts-x[0].ts||y[1]-x[1]).map(p=>p[0]).forEach(l=>{const o=Math.min(rem,Math.abs(l.amt));m[l.id]=r2(o);rem=r2(rem-o)});
+    }
+    lines.forEach(l=>{if(!l.pay&&m[l.id]===undefined)m[l.id]=0});
+  });
+  return m;
+}
+function spOpenFor(eid){
+  const ls=S.spend.led.filter(l=>l.eid===eid);
+  return ls.length?r2(ls.reduce((t,l)=>t+(SPOM[l.id]||0),0)):null;
 }
 function spRow(x){
   if(x.cat==='0')return `<button class="spr" data-a="spedit" data-id="${x.id}"><span class="e">✅</span><span class="t"><span>No spending</span></span><b></b></button>`;
-  const c=SP_CATS.find(k=>k[0]===x.cat),title=x.note||(c?c[1]:'Spent');
+  const c=SP_CATS.find(k=>k[0]===x.cat),title=x.note||(c?c[1]:(x.who?'Shared bill':'Spent'));
   let sub='';
-  if(x.who)sub=x.by==='friend'?`${esc(x.who)} paid ${inr(x.full)} · you owe ${inr(x.amt)}`:`You paid ${inr(x.full)} · ${esc(x.who)} owes ${inr(x.full-x.amt)}`;
+  if(x.who){
+    const payer=x.by==='me'?null:(x.by==='friend'?x.who:x.by),open=spOpenFor(x.id);
+    const st=open===null?'':(open>0?` · <i class="op">⏳ ${inr(open)} ${payer?'still to pay':'still to get back'}</i>`:' · <i class="ok2">✓ settled</i>');
+    sub=payer?`${esc(payer)} paid ${inr(x.full)} · you owe ${inr(x.amt)}${st}`:`You paid ${inr(x.full)} · with ${esc(x.who)}${st}`;
+  }
   return `<button class="spr" data-a="spedit" data-id="${x.id}"><span class="e">${x.cat||'💸'}</span><span class="t"><span>${esc(title)}</span>${sub?`<small>${sub}</small>`:''}</span><b>${inr(x.amt)}</b></button>`;
 }
 function spMain(td){
@@ -1459,13 +1495,17 @@ function spMain(td){
   return hero+nudge+list+more+empty;
 }
 function spFriends(net){
-  const owed=r2(net.filter(p=>p[1]>0).reduce((s,p)=>s+p[1],0)),owe=r2(-net.filter(p=>p[1]<0).reduce((s,p)=>s+p[1],0));
+  const owed=r2(net.filter(p=>p[1]>0).reduce((t,p)=>t+p[1],0)),owe=r2(-net.filter(p=>p[1]<0).reduce((t,p)=>t+p[1],0));
   const sum=net.length?`<div class="sph"><div class="two" style="text-align:center"><div style="flex:1"><div class="big gr" style="font-size:28px">${inr(owed)}</div><small>friends owe you</small></div><div style="flex:1"><div class="big neg" style="font-size:28px">${inr(owe)}</div><small>you owe</small></div></div></div>`:'';
-  const rows=net.map(p=>`<button class="spr" data-a="spperson" data-w="${esc(p[0])}"><span class="e">${p[1]>0?'🟢':'🔴'}</span><span class="t"><span>${esc(p[0])}</span><small>${p[1]>0?'owes you':'you owe'}</small></span><b class="${p[1]>0?'gr':'neg'}">${inr(Math.abs(p[1]))}</b></button>`).join('');
+  const rows=net.map(p=>{
+    const cnt=S.spend.led.filter(l=>l.who===p[0]&&!l.pay&&SPOM[l.id]>0).length;
+    return `<button class="spr" data-a="spperson" data-w="${esc(p[0])}"><span class="e">${p[1]>0?'🟢':'🔴'}</span><span class="t"><span>${esc(p[0])}</span><small>${p[1]>0?'owes you':'you owe, not paid yet'}${cnt?` · ${cnt} ${cnt===1?'entry':'entries'}`:''}</small></span><b class="${p[1]>0?'gr':'neg'}">${inr(Math.abs(p[1]))}</b></button>`;
+  }).join('');
   const empty=net.length?'':`<div class="empty" style="padding:50px 32px"><b>All settled</b>When you split a bill, what friends owe you (or you owe them) shows up here.</div>`;
   return sum+`<div style="margin-top:12px">${rows}</div>${empty}<button class="mi" style="margin-top:8px;text-align:center;color:var(--fab);border:0" data-a="splent">＋ Lent or borrowed money</button>`;
 }
 function renderSpend(){
+  SPOM=spOpenMap();
   const net=spPeople(),td=today();
   const tabs=`<button class="tt ${SP.view==='spend'?'on':''}" data-a="spview" data-v="spend">Spending</button><button class="tt ${SP.view==='friends'?'on':''}" data-a="spview" data-v="friends">Friends${net.length?`<em>${net.length}</em>`:''}</button>`;
   APP.innerHTML=`<div class="tb"><div class="tbr"><h1 class="ttl"><span>Spend</span><small>Nikhil's Productivity Hub</small></h1><button class="ib" data-a="spallow" aria-label="Daily allowance">${FCI.gear}</button></div><div class="hd tabsrow">${tabs}</div></div>${SP.view==='spend'?spMain(td):spFriends(net)}<button class="fab" data-a="spopen" aria-label="Add spending">${IC.plus}</button>`;
@@ -1473,35 +1513,52 @@ function renderSpend(){
 
 // ---- add-spending popup ----
 let SPD=null;
+const spKnown=()=>{const k=spNames(10).slice();(SPD.extra||[]).forEach(n=>{if(!k.includes(n))k.push(n)});return k};
 function spCatChips(){return SP_CATS.map(c=>`<button class="chip ${SPD.cat===c[0]?'on':''}" data-a="spcat" data-c="${c[0]}">${c[0]} ${c[1]}</button>`).join('')}
 function spDayChips(){
   const td=today(),y=addDays(td,-1),other=SPD.day!==td&&SPD.day!==y;
-  return `<button class="chip ${SPD.day===td?'on':''}" data-a="spday" data-d="${td}">Today</button><button class="chip ${SPD.day===y?'on':''}" data-a="spday" data-d="${y}">Yesterday</button><label class="chip dt ${other?'on':''}" aria-label="Pick another date">📅${other?' '+esc(dayLabel(SPD.day)):''}<input type="date" id="sp-date" max="${td}" value="${SPD.day}"></label><button class="chip ${SPD.split?'on':''}" data-a="spsplit">Split ▾</button>`;
+  return `<button class="chip ${SPD.day===td?'on':''}" data-a="spday" data-d="${td}">Today</button><button class="chip ${SPD.day===y?'on':''}" data-a="spday" data-d="${y}">Yesterday</button><label class="chip dt ${other?'on':''}">📅 ${other?esc(dayLabel(SPD.day)):'Pick a date'}<input type="date" id="sp-date" max="${td}" value="${SPD.day}"></label>`;
 }
-function spNameChips(){return spNames().map(n=>`<button class="chip ${SPD.who===n?'on':''}" data-a="spname" data-n="${esc(n)}">${esc(n)}</button>`).join('')}
-function spOptsHTML(){
-  return `<div class="row2"><button class="chip ${SPD.by==='me'?'on':''}" data-a="spby" data-v="me">I paid</button><button class="chip ${SPD.by==='friend'?'on':''}" data-a="spby" data-v="friend">Friend paid</button></div><div class="chips" id="sp-names" style="padding:8px 0 0">${spNameChips()}</div><input id="sp-who" placeholder="Friend's name (or group)" value="${esc(SPD.who)}" maxlength="30" autocomplete="off" enterkeyhint="done" style="margin-top:4px"><div class="row2"><span class="lb">Split between</span>${[2,3,4,5].map(n=>`<button class="chip ${!SPD.custom&&SPD.n===n?'on':''}" data-a="spn" data-n="${n}">${n}</button>`).join('')}<button class="chip ${SPD.custom?'on':''}" data-a="spn" data-n="0">Custom</button></div>${SPD.custom?`<input id="sp-my" type="text" inputmode="decimal" placeholder="Your share ₹" value="${esc(SPD.my)}" style="margin-top:6px">`:''}<div class="sum" id="sp-sum"></div>`;
-}
-function spCalc(){
-  const full=spParse($('#sp-amt').value);let my=full;
-  if(SPD.split){
-    if(SPD.custom){const v=spParse(SPD.my);my=v?Math.min(full,v):full;}
-    else my=r2(full/SPD.n);
+function spPaintDay(){const b=$('#sp-dt'),d=$('#sp-days');if(b)b.textContent=dayLabel(SPD.day)+' ▾';if(d)d.innerHTML=spDayChips();}
+function spMainHTML(){
+  if(!SPD.split)return `<div class="chips" id="sp-cats" style="padding:10px 0 0">${spCatChips()}</div><button class="btn2" data-a="spsplit">👥 Split with friends</button>`;
+  const k=spKnown(),sel=SPD.people,showIn=SPD.adding||!k.length;
+  const names=k.map(n=>`<button class="chip ${sel.includes(n)?'on':''}" data-a="spwho" data-n="${esc(n)}">${esc(n)}</button>`).join('');
+  let h=`<div class="srow"><span class="lb">With</span><div class="chs">${names}${showIn?'':'<button class="chip" data-a="spnew">＋ New</button>'}</div></div>`;
+  if(showIn)h+=`<div class="newn"><input id="sp-new" placeholder="${k.length?'New name':'Who are you splitting with?'}" maxlength="30" autocomplete="off" enterkeyhint="done"><button class="btn p" data-a="spnewadd">Add</button></div>`;
+  if(sel.length){
+    h+=`<div class="srow"><span class="lb">Paid by</span><div class="chs"><button class="chip ${SPD.by==='me'?'on':''}" data-a="spby" data-v="me">You</button>${sel.map(n=>`<button class="chip ${SPD.by===n?'on':''}" data-a="spby" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`;
+    h+=`<div class="srow"><span class="lb">Split</span><div class="chs"><button class="chip ${SPD.custom?'':'on'}" data-a="speq">Equally</button><button class="chip ${SPD.custom?'on':''}" data-a="spcust">Custom</button></div></div>`;
+    if(SPD.custom)h+=`<input id="sp-my" type="text" inputmode="decimal" placeholder="Your share ₹" value="${esc(SPD.my)}" enterkeyhint="done" style="margin-top:8px">`;
   }
-  return {full,my:r2(my),other:r2(full-my)};
+  h+=`<div class="sum" id="sp-sum"></div><button class="lnk" data-a="spnosplit">Not splitting</button>`;
+  return h;
+}
+function spPaintMain(){const m=$('#sp-main');if(m)m.innerHTML=spMainHTML();spUpd();}
+function spCalc(){
+  const full=spParse($('#sp-amt').value);let my=full,shares=[];
+  if(SPD.split&&SPD.people.length){
+    const k=SPD.people.length;
+    if(SPD.custom){const v=spParse(SPD.my);my=v?Math.min(full,v):full;}
+    else my=r2(full/(k+1));
+    const rest=r2(full-my);let given=0;
+    shares=SPD.people.map((n,i)=>{const sh=i===k-1?r2(rest-given):r2(rest/k);given=r2(given+sh);return [n,sh]});
+  }
+  return {full,my:r2(my),shares};
 }
 function spUpd(){
-  const c=spCalc(),go=$('#sp-go'),sm=$('#sp-sum');
-  if(go)go.textContent=c.full?(SPD.split?'Add · your share '+inr(c.my):'Add '+inr(c.full)):'Add';
+  const c=spCalc(),go=$('#sp-go'),sm=$('#sp-sum'),sp=SPD.split&&SPD.people.length;
+  if(go)go.textContent=c.full?(sp?'Add · your share '+inr(c.my):'Add '+inr(c.full)):'Add';
   if(sm){
-    const w=(SPD.who||'').trim()||'Friend';
-    sm.textContent=!c.full?'':(SPD.by==='me'?`You ${inr(c.my)} · ${w} owes you ${inr(c.other)}`:`${w} paid ${inr(c.full)} · you owe ${w} ${inr(c.my)}`);
+    if(!c.full||!sp)sm.textContent='';
+    else if(SPD.by==='me')sm.textContent='You paid '+inr(c.full)+' · '+c.shares.map(x=>x[0]+' owes you '+inr(x[1])).join(' · ');
+    else sm.textContent=SPD.by+' paid '+inr(c.full)+' · your share '+inr(c.my)+' · you owe '+SPD.by+' '+inr(c.my);
   }
 }
 function spDlg(day){
-  SPD={day:day||today(),cat:'',split:false,by:'me',who:'',n:2,custom:false,my:''};
-  dlg(`<h2>Add spending</h2><div class="amt"><b>₹</b><input id="sp-amt" type="text" inputmode="decimal" placeholder="0" autocomplete="off" maxlength="10"></div><div class="chips" id="sp-cats" style="padding:10px 0 0">${spCatChips()}</div><div class="row2" id="sp-days" style="flex-wrap:wrap">${spDayChips()}</div><div id="sp-opts" style="display:none"></div><button class="bigbtn" id="sp-go" data-a="spadd">Add</button>`);
-  $('#sp-amt').focus();
+  SPD={day:day||today(),cat:'',split:false,people:[],extra:[],by:'me',custom:false,my:'',adding:false};
+  dlg(`<div class="dh"><h2>Add spending</h2><button class="lnk" id="sp-dt" data-a="spdate"></button></div><div class="row2" id="sp-days" style="display:none;margin:0 0 8px"></div><div class="amt"><b>₹</b><input id="sp-amt" type="text" inputmode="decimal" placeholder="0" autocomplete="off" maxlength="10"></div><div id="sp-main"></div><button class="bigbtn" id="sp-go" data-a="spadd">Add</button>`);
+  spPaintDay();spPaintMain();$('#sp-amt').focus();
 }
 function spLent(){
   SPD={dir:'lent',who:''};
@@ -1516,37 +1573,41 @@ Object.assign(A,{
   spyest(){spDlg(addDays(today(),-1))},
   spnone(){const y=addDays(today(),-1);S.spend.items.push({id:uid(),ts:Date.now(),day:y,amt:0,full:0,cat:'0',note:'',who:'',by:'me'});save();render()},
   spcat(el){SPD.cat=SPD.cat===el.dataset.c?'':el.dataset.c;$('#sp-cats').innerHTML=spCatChips()},
-  spday(el){SPD.day=el.dataset.d;$('#sp-days').innerHTML=spDayChips()},
-  spsplit(){
-    SPD.split=!SPD.split;
-    $('#sp-days').innerHTML=spDayChips();
-    const o=$('#sp-opts');o.style.display=SPD.split?'block':'none';
-    if(SPD.split){const a=$('#sp-amt');if(a)a.blur();}
-    if(SPD.split){o.innerHTML=spOptsHTML();const w=$('#sp-who');if(w&&!SPD.who&&!spNames().length)w.focus();}
-    spUpd();
+  spdate(){const d=$('#sp-days');d.style.display=d.style.display==='none'?'flex':'none'},
+  spday(el){SPD.day=el.dataset.d;spPaintDay();$('#sp-days').style.display='none'},
+  spsplit(){SPD.split=true;const a=$('#sp-amt');if(a)a.blur();spPaintMain();const n=$('#sp-new');if(n)n.focus();},
+  spnosplit(){SPD.split=false;SPD.people=[];SPD.by='me';SPD.custom=false;SPD.adding=false;spPaintMain()},
+  spwho(el){
+    const n=el.dataset.n,i=SPD.people.indexOf(n);
+    if(i>=0)SPD.people.splice(i,1);else SPD.people.push(n);
+    if(SPD.by!=='me'&&!SPD.people.includes(SPD.by))SPD.by='me';
+    spPaintMain();
   },
-  spby(el){SPD.by=el.dataset.v;$('#sp-opts').innerHTML=spOptsHTML();spUpd()},
-  spname(el){SPD.who=el.dataset.n;const w=$('#sp-who');if(w){w.value=SPD.who;w.style.borderBottomColor='';}$('#sp-names').innerHTML=spNameChips();spUpd()},
-  spn(el){
-    const n=+el.dataset.n;
-    if(n===0)SPD.custom=true;else{SPD.custom=false;SPD.n=n;}
-    $('#sp-opts').innerHTML=spOptsHTML();spUpd();
-    if(SPD.custom){const m=$('#sp-my');if(m)m.focus();}
+  spnew(){SPD.adding=true;spPaintMain();const n=$('#sp-new');if(n)n.focus()},
+  spnewadd(){
+    const n=$('#sp-new'),v=n?n.value.trim():'';
+    if(!v){if(n)n.focus();return;}
+    const known=spKnown().find(x=>x.toLowerCase()===v.toLowerCase());
+    const name=known||v;
+    if(!known)SPD.extra.push(name);
+    if(!SPD.people.includes(name))SPD.people.push(name);
+    SPD.adding=false;spPaintMain();
   },
+  spby(el){SPD.by=el.dataset.v;spPaintMain()},
+  speq(){SPD.custom=false;spPaintMain()},
+  spcust(){SPD.custom=true;spPaintMain();const m=$('#sp-my');if(m)m.focus()},
   spadd(){
+    const nn=$('#sp-new');if(SPD.split&&nn&&nn.value.trim())A.spnewadd();
     const c=spCalc();
     if(!c.full){const a=$('#sp-amt');a.focus();a.parentElement.style.borderBottomColor='#E53935';return;}
-    let who='';
-    if(SPD.split){
-      who=(SPD.who||'').trim();
-      if(!who){const w=$('#sp-who');if(w){w.focus();w.style.borderBottomColor='#E53935';}return;}
-    }
-    const id=uid(),ts=Date.now(),cat=SP_CATS.find(k=>k[0]===SPD.cat);
-    const e={id,ts,day:SPD.day,amt:SPD.split?c.my:c.full,full:c.full,cat:SPD.cat,note:'',who,by:SPD.split?SPD.by:'me'};
+    const split=SPD.split&&SPD.people.length>0;
+    if(SPD.split&&!split){toast('Pick who you are splitting with');return;}
+    const id=uid(),ts=Date.now(),cat=SP_CATS.find(k=>k[0]===SPD.cat),note=cat?cat[1]:'Shared bill';
+    const e={id,ts,day:SPD.day,amt:split?c.my:c.full,full:c.full,cat:SPD.cat,note:'',who:split?SPD.people.join(', '):'',by:split?SPD.by:'me'};
     S.spend.items.push(e);
-    if(SPD.split){
-      if(SPD.by==='me'&&c.other>0)S.spend.led.push({id:uid(),ts,who,amt:c.other,note:cat?cat[1]:'Shared bill',eid:id});
-      if(SPD.by==='friend'&&c.my>0)S.spend.led.push({id:uid(),ts,who,amt:-c.my,note:cat?cat[1]:'Shared bill',eid:id});
+    if(split){
+      if(SPD.by==='me')c.shares.forEach(x=>{if(x[1]>0)S.spend.led.push({id:uid(),ts,who:x[0],amt:x[1],note,eid:id})});
+      else if(c.my>0)S.spend.led.push({id:uid(),ts,who:SPD.by,amt:-c.my,note,eid:id});
     }
     save();closeSheet();SP.view='spend';render();toast('Added '+inr(e.amt));
   },
@@ -1567,12 +1628,14 @@ Object.assign(A,{
     save();closeSheet();render();
   },
   spperson(el){
+    SPOM=spOpenMap();
     const w=el.dataset.w,net=spNet(w);
-    const lines=S.spend.led.filter(l=>l.who===w).sort((a,b)=>b.ts-a.ts).slice(0,12).map(l=>{
-      const d=new Date(l.ts);
-      return `<div class="hl"><span>${d.getDate()} ${MON[d.getMonth()]} · ${esc(l.pay?'Payment':(l.note||''))}</span><b class="${l.amt>0?'gr':'neg'}">${l.amt>0?'+':'−'}${inr(Math.abs(l.amt))}</b><button data-a="spdelline" data-id="${l.id}" data-w="${esc(w)}" aria-label="Remove line">✕</button></div>`;
+    const open=S.spend.led.filter(l=>l.who===w&&!l.pay&&SPOM[l.id]>0).length;
+    const lines=S.spend.led.filter(l=>l.who===w).sort((a,b)=>b.ts-a.ts).slice(0,15).map(l=>{
+      const d=new Date(l.ts),tag=l.pay?'':(SPOM[l.id]>0?'⏳ ':'✓ ');
+      return `<div class="hl"><span>${tag}${d.getDate()} ${MON[d.getMonth()]} · ${esc(l.pay?'Payment':(l.note||''))}</span><b class="${l.amt>0?'gr':'neg'}">${l.amt>0?'+':'−'}${inr(Math.abs(l.amt))}</b><button data-a="spdelline" data-id="${l.id}" data-w="${esc(w)}" aria-label="Remove line">✕</button></div>`;
     }).join('');
-    sheet(`<h2>${esc(w)}</h2><p style="margin:0 0 4px">${net>0?`${esc(w)} owes you <b>${inr(net)}</b>`:net<0?`You owe ${esc(w)} <b>${inr(-net)}</b>`:'All settled'}</p>${net?`<label class="fl">${net>0?'Amount they paid you':'Amount you paid them'} (₹)</label><input id="sf-amt" type="text" inputmode="decimal" value="${Math.abs(net)}"><button class="bigbtn" data-a="spsettle" data-w="${esc(w)}">Mark as paid</button>`:''}<div style="margin-top:14px">${lines}</div><div class="btns"><button class="btn" data-a="closeSheet">Close</button></div>`);
+    sheet(`<h2>${esc(w)}</h2><p style="margin:0 0 4px">${net>0?`${esc(w)} owes you <b>${inr(net)}</b>`:net<0?`You owe ${esc(w)} <b>${inr(-net)}</b> · not paid yet`:'All settled'}${open?` · ${open} unpaid ${open===1?'entry':'entries'}`:''}</p>${net?`<label class="fl">${net>0?esc(w)+' paid you':'You paid '+esc(w)} (₹)</label><input id="sf-amt" type="text" inputmode="decimal" value="${Math.abs(net)}"><button class="bigbtn" data-a="spsettle" data-w="${esc(w)}">Mark as paid</button><p style="font-size:12px;color:var(--sub);margin:8px 0 0">Part payment? Change the amount. The oldest entries are cleared first.</p>`:''}<div style="margin-top:14px">${lines}</div><div class="btns"><button class="btn" data-a="closeSheet">Close</button></div>`);
   },
   spsettle(el){
     const w=el.dataset.w,net=spNet(w);if(!net)return;
@@ -1605,15 +1668,17 @@ Object.assign(A,{
 document.addEventListener('input',ev=>{
   const t=ev.target,id=t&&t.id;if(!id||!SPD)return;
   if(id==='sp-amt'||id==='sp-my'){if(id==='sp-my')SPD.my=t.value;t.style.borderBottomColor='';if(t.parentElement.classList.contains('amt'))t.parentElement.style.borderBottomColor='';spUpd();}
-  else if(id==='sp-who'){SPD.who=t.value;t.style.borderBottomColor='';document.querySelectorAll('#sp-names .chip').forEach(b=>b.classList.toggle('on',b.dataset.n===SPD.who));spUpd();}
+  else if(id==='sp-new')t.style.borderBottomColor='';
 });
 document.addEventListener('change',ev=>{
-  if(ev.target&&ev.target.id==='sp-date'&&SPD){SPD.day=ev.target.value||today();$('#sp-days').innerHTML=spDayChips();}
+  if(ev.target&&ev.target.id==='sp-date'&&SPD){SPD.day=ev.target.value||today();spPaintDay();const d=$('#sp-days');if(d)d.style.display='none';}
 });
 document.addEventListener('keydown',ev=>{
   const id=ev.target&&ev.target.id;
-  if(ev.key==='Enter'&&id==='sp-amt'){ev.preventDefault();SPD&&SPD.split?ev.target.blur():A.spadd();}
-  else if(ev.key==='Enter'&&(id==='sp-who'||id==='sp-my')){ev.preventDefault();ev.target.blur();}
+  if(ev.key!=='Enter')return;
+  if(id==='sp-amt'){ev.preventDefault();SPD&&SPD.split?ev.target.blur():A.spadd();}
+  else if(id==='sp-new'){ev.preventDefault();A.spnewadd();}
+  else if(id==='sp-my'){ev.preventDefault();ev.target.blur();}
 });
 // tapping anywhere outside the emoji panel closes it
 document.addEventListener('pointerdown',ev=>{
